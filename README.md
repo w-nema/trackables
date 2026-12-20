@@ -12,6 +12,7 @@ Zero-dependency, privacy-first, policy-driven declarative DOM/UI capture and sel
   - `data` policy reads only declared `propFields` / `dataFields` (capped at 8 properties and 512-char strings).
   - Reading `<input>` or `<textarea>` `.value` without an approved sanitizer (`allowlist`, `lengthBucket`, `nonEmpty`, `hashPrefix`) is rejected statically and dropped at runtime.
   - No cookies, no IP address, no User-Agent, no HTTP Referer (`credentials: "omit"`, `referrerPolicy: "no-referrer"`).
+  - `visitId` is strictly **UUIDv4-only or `null`** across all identity modes (`visit`, `none`, and `custom`)—non-UUID values (emails, usernames, integer IDs) returned by `getIdentity()` fail closed to `null` via `onSanitizerDrop`.
 - **Framework-agnostic (Static HTML + SPA)**:
   - `event` uses document-level delegation (`e.target.closest(selector)`) with capture phase for non-bubbling events (`submit`, `focus`, `blur`, `invalid`), automatically capturing React/Vue/Svelte/HTMX/JS-rendered elements.
   - `load` records once per surface arrival (and on SPA `collector.notifyRouteChange()`) while binding zero DOM listeners.

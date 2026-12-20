@@ -38,9 +38,9 @@
         <div class="row" style="margin-left: auto">
           <label for="identity-mode-select" style="color: var(--muted)">identity.mode:</label>
           <select id="identity-mode-select">
-            <option value="visit" selected>visit (sessionStorage)</option>
+            <option value="visit" selected>visit (sessionStorage UUIDv4)</option>
             <option value="none">none (visitId: null)</option>
-            <option value="custom">custom (getIdentity)</option>
+            <option value="custom">custom (UUIDv4 via getIdentity)</option>
           </select>
           <button id="btn-flush-now" class="small primary" type="button">Flush Now</button>
           <button id="btn-test-no-endpoint" class="small" type="button">Test no-endpoint</button>

@@ -132,17 +132,19 @@ test(
 
     try {
       await withServer(receiver.handler, async (baseUrl) => {
+        const visit1 = "550e8400-e29b-41d4-a716-446655440001";
+        const visit2 = "550e8400-e29b-41d4-a716-446655440002";
         const batch = [
           makeEvent({
             id: "550e8400-e29b-41d4-a716-446655440101",
-            visitId: "visit-1",
+            visitId: visit1,
             ctxId: "ctx-page-view",
             policy: "count",
             interacted: true
           }),
           makeEvent({
             id: "550e8400-e29b-41d4-a716-446655440102",
-            visitId: "visit-1",
+            visitId: visit1,
             ctxId: "ctx-nav-click",
             policy: "data",
             interacted: true,
@@ -150,14 +152,14 @@ test(
           }),
           makeEvent({
             id: "550e8400-e29b-41d4-a716-446655440103",
-            visitId: "visit-2",
+            visitId: visit2,
             ctxId: "ctx-page-view",
             policy: "count",
             interacted: false
           }),
           makeEvent({
             id: "550e8400-e29b-41d4-a716-446655440104",
-            visitId: "visit-1",
+            visitId: visit1,
             ctxId: "ctx-san-length",
             policy: "data",
             interacted: true,

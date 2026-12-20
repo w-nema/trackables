@@ -466,19 +466,51 @@ test("identity modes (visit, none, custom) and getMeta pass-through work cleanly
   assert.equal(cNone.getBuffer()[0].visitId, null);
   cNone.detach();
 
-  // 3. custom mode uses host getIdentity()
+  // 3. custom mode accepts valid UUIDv4 from host getIdentity()
+  const hostUuid = "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d";
   const cCustom = createCollector(
     sampleConfig({ identity: { mode: "custom" } }),
     {
       document: env.doc,
       window: env.win,
       storage: env.storage,
-      getIdentity: () => "opaque-host-id-42"
+      getIdentity: () => hostUuid.toUpperCase()
     }
   );
   cCustom.attach();
-  assert.equal(cCustom.getBuffer()[0].visitId, "opaque-host-id-42");
+  assert.equal(cCustom.getBuffer()[0].visitId, hostUuid);
   cCustom.detach();
+
+  // 4. custom mode rejects non-UUIDv4 values (e.g. emails or numeric IDs) fail-closed to null
+  const identityDrops = [];
+  const cBadCustom = createCollector(
+    sampleConfig({ identity: { mode: "custom" } }),
+    {
+      document: env.doc,
+      window: env.win,
+      storage: env.storage,
+      getIdentity: () => "alice@example.com",
+      onSanitizerDrop: (info) => identityDrops.push(info)
+    }
+  );
+  cBadCustom.attach();
+  assert.equal(cBadCustom.getBuffer()[0].visitId, null);
+  assert.equal(identityDrops.length, 1);
+  assert.equal(identityDrops[0].reason, "non-uuid-identity");
+  assert.equal(identityDrops[0].field, "visitId");
+  cBadCustom.detach();
+
+  // 5. tampered non-UUID in sessionStorage is ignored and replaced with a fresh UUIDv4
+  env.storage.setItem("app.tampered.vid", "not-a-uuid-email@example.com");
+  const cTampered = createCollector(
+    sampleConfig({ identity: { mode: "visit", storageKey: "app.tampered.vid" } }),
+    { document: env.doc, window: env.win, storage: env.storage }
+  );
+  cTampered.attach();
+  const minted = cTampered.getBuffer()[0].visitId;
+  assert.notEqual(minted, "not-a-uuid-email@example.com");
+  assert.equal(validateEvent(cTampered.getBuffer()[0]).valid, true);
+  cTampered.detach();
 });
 
 test("built-in fetch, beacon, and console transports honor privacy flags and fallback", async () => {

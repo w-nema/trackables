@@ -464,8 +464,8 @@ export function validateEvent(event) {
     addError("$.ts", "INVALID_TS", "ts must be an ISO 8601 date-time string.");
   }
 
-  if (event.visitId !== null && !isNonEmptyString(event.visitId)) {
-    addError("$.visitId", "INVALID_VISIT_ID", "visitId must be a non-empty string or null.");
+  if (event.visitId !== null && (typeof event.visitId !== "string" || !UUID_V4_PATTERN.test(event.visitId))) {
+    addError("$.visitId", "INVALID_VISIT_ID", "visitId must be a valid UUIDv4 string or null.");
   }
 
   if (!isNonEmptyString(event.surface)) {

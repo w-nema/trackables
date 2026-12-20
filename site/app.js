@@ -195,7 +195,7 @@ function mountCollector(identityMode) {
   collector = createCollector(activeConfig, {
     transport,
     location: { pathname: currentPathname },
-    getIdentity: () => "host-opaque-session-42",
+    getIdentity: () => "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
     getMeta: (surface) => ({ showcase: "live", surface }),
     onSanitizerDrop: (info) => {
       codeLogNotice.classList.remove("hidden", "ok");

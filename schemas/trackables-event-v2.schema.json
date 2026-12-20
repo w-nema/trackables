@@ -29,8 +29,14 @@
       "description": "ISO 8601 UTC timestamp when the record was emitted."
     },
     "visitId": {
-      "type": ["string", "null"],
-      "description": "Session visit identifier, custom host identity, or null when identity.mode is 'none'."
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"
+        }
+      ],
+      "description": "UUIDv4 visit/host identity, or null when identity.mode is 'none' or a custom identity fails UUIDv4 validation."
     },
     "surface": {
       "type": "string",

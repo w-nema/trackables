@@ -36,7 +36,7 @@
           "type": "string",
           "enum": ["visit", "none", "custom"],
           "default": "visit",
-          "description": "Visit identity mode: sessionStorage UUIDv4 ('visit'), stateless null ('none'), or host-supplied ('custom')."
+          "description": "Identity mode: sessionStorage UUIDv4 ('visit'), stateless null ('none'), or host-supplied UUIDv4 ('custom'; non-UUID values fail closed to null)."
         },
         "storageKey": {
           "type": "string",

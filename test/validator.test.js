@@ -282,6 +282,12 @@ test("validateEvent enforces payload omission for count/timestamp and bounds for
   };
   assert.equal(validateEvent(tooManyKeys).valid, false);
   assert.ok(validateEvent(tooManyKeys).errors.some((e) => e.code === "PAYLOAD_TOO_MANY_KEYS"));
+
+  // Non-UUID visitId (e.g. email or numeric user ID) rejected
+  const emailVisitId = { ...baseEvent, visitId: "alice@example.com" };
+  assert.equal(validateEvent(emailVisitId).valid, false);
+  assert.ok(validateEvent(emailVisitId).errors.some((e) => e.code === "INVALID_VISIT_ID"));
+  assert.equal(validateEvent({ ...baseEvent, visitId: null }).valid, true);
 });
 
 test("sanitizers and synchronous SHA-256 produce exact expected results", () => {

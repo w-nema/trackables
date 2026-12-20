@@ -2,6 +2,7 @@ import {
   DEFAULT_CODE_DATA_FIELDS,
   MAX_PAYLOAD_PROPERTIES,
   MAX_PAYLOAD_STRING_LENGTH,
+  UUID_V4_PATTERN,
   validateConfig,
   validateEvent
 } from "./validator.js";
@@ -357,7 +358,20 @@ export function createCollector(config, options = {}) {
     if (mode === "custom") {
       if (typeof options.getIdentity === "function") {
         const customId = options.getIdentity();
-        return typeof customId === "string" && customId.trim().length > 0 ? customId : null;
+        if (typeof customId === "string" && UUID_V4_PATTERN.test(customId)) {
+          return customId.toLowerCase();
+        }
+        if (
+          customId !== null &&
+          customId !== undefined &&
+          typeof options.onSanitizerDrop === "function"
+        ) {
+          options.onSanitizerDrop({
+            ctxId: "__identity__",
+            field: "visitId",
+            reason: "non-uuid-identity"
+          });
+        }
       }
       return null;
     }
@@ -370,8 +384,8 @@ export function createCollector(config, options = {}) {
     if (storage && typeof storage.getItem === "function") {
       try {
         const existing = storage.getItem(storageKey);
-        if (typeof existing === "string" && existing.trim().length > 0) {
-          cachedVisitId = existing;
+        if (typeof existing === "string" && UUID_V4_PATTERN.test(existing)) {
+          cachedVisitId = existing.toLowerCase();
           return cachedVisitId;
         }
       } catch {
