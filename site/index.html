@@ -260,12 +260,20 @@ PASS: 13 trackable(s) validated across 2 HTML surface(s).</pre>
         <div class="tabs" role="tablist">
           <button class="tab-btn active" data-tab="events" type="button">Events (<span id="tab-events-count">0</span>)</button>
           <button class="tab-btn" data-tab="stats" type="button">Ring Buffers</button>
+          <button class="tab-btn" data-tab="wire" type="button">Beacon Wire</button>
           <button class="tab-btn" data-tab="config" type="button">Config JSON</button>
         </div>
         <div class="inspector-body">
           <div id="no-endpoint-notice" class="notice warn hidden" style="margin-top: 0; margin-bottom: 0.75rem"></div>
           <div id="panel-events"></div>
           <div id="panel-stats" class="hidden"></div>
+          <div id="panel-wire" class="hidden">
+            <div class="row" style="margin-bottom: 0.65rem">
+              <button id="btn-sim-beacon" class="small primary" type="button">Flush via Beacon Transport</button>
+              <button id="btn-sim-fetch-fallback" class="small" type="button">Simulate Fetch Fallback</button>
+            </div>
+            <pre id="wire-preview">Click "Flush via Beacon Transport" to run the real createBeaconTransport() / createFetchTransport() code path and inspect the exact HTTP wire request (keepalive: true, credentials: "omit", referrerPolicy: "no-referrer").</pre>
+          </div>
           <div id="panel-config" class="hidden">
             <pre id="config-json-view">Loading config...</pre>
           </div>

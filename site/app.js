@@ -1,4 +1,5 @@
 import {
+  createBeaconTransport,
   createCollector,
   createMemoryTransport,
   resolveSurface,
@@ -20,7 +21,9 @@ const noEndpointNotice = document.getElementById("no-endpoint-notice");
 
 const panelEvents = document.getElementById("panel-events");
 const panelStats = document.getElementById("panel-stats");
+const panelWire = document.getElementById("panel-wire");
 const panelConfig = document.getElementById("panel-config");
+const wirePreview = document.getElementById("wire-preview");
 const configJsonView = document.getElementById("config-json-view");
 const tabEventsCount = document.getElementById("tab-events-count");
 
@@ -256,10 +259,82 @@ for (const btn of document.querySelectorAll(".tab-btn")) {
     }
     panelEvents.classList.toggle("hidden", activeTab !== "events");
     panelStats.classList.toggle("hidden", activeTab !== "stats");
+    panelWire.classList.toggle("hidden", activeTab !== "wire");
     panelConfig.classList.toggle("hidden", activeTab !== "config");
     renderAll();
   });
 }
+
+// Beacon / Fetch wire preview (runs real createBeaconTransport + createFetchTransport with intercepted I/O)
+async function runWirePreview({ forceFetchFallback }) {
+  const sampleBatch = collector.getBuffer().length > 0
+    ? collector.getBuffer()
+    : observedLog.slice(0, 3).map((entry) => entry.event);
+
+  if (sampleBatch.length === 0) {
+    wirePreview.textContent = "Interact with any control first to capture at least one event.";
+    return;
+  }
+
+  let captured = null;
+  const beaconTransport = createBeaconTransport("https://telemetry.example.com/api/collect", {
+    navigatorImpl: {
+      sendBeacon: (url, blob) => {
+        if (forceFetchFallback) return false;
+        captured = {
+          method: "navigator.sendBeacon",
+          url,
+          contentType: blob.type,
+          byteLength: blob.size,
+          blob
+        };
+        return true;
+      }
+    },
+    fetchImpl: async (url, init) => {
+      captured = {
+        method: "fetch (keepalive fallback)",
+        url,
+        init: {
+          method: init.method,
+          headers: init.headers,
+          keepalive: init.keepalive,
+          credentials: init.credentials,
+          referrerPolicy: init.referrerPolicy
+        },
+        body: JSON.parse(init.body)
+      };
+      return { ok: true, status: 202 };
+    }
+  });
+
+  const outcome = await beaconTransport(sampleBatch, {
+    reason: forceFetchFallback ? "manual-fetch-fallback" : "pagehide",
+    schemaVersion: baseConfig.schemaVersion,
+    configVersion: baseConfig.configVersion
+  });
+
+  if (captured?.blob && typeof captured.blob.text === "function") {
+    const parsedBody = JSON.parse(await captured.blob.text());
+    captured = {
+      method: captured.method,
+      url: captured.url,
+      contentType: captured.contentType,
+      byteLength: captured.byteLength,
+      body: parsedBody
+    };
+  }
+
+  wirePreview.textContent = JSON.stringify({ outcome, request: captured }, null, 2);
+}
+
+document.getElementById("btn-sim-beacon").addEventListener("click", () => {
+  runWirePreview({ forceFetchFallback: false });
+});
+
+document.getElementById("btn-sim-fetch-fallback").addEventListener("click", () => {
+  runWirePreview({ forceFetchFallback: true });
+});
 
 // Station 1: SPA route transitions
 for (const btn of document.querySelectorAll(".spa-route-btn")) {
