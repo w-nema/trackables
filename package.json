@@ -18,7 +18,7 @@
     "./schemas/event": "./schemas/trackables-event-v2.schema.json"
   },
   "bin": {
-    "trackables": "./bin/trackables.js"
+    "trackables": "./bin/cli.js"
   },
   "files": [
     "bin/",
@@ -31,8 +31,8 @@
     "test": "node --test test/*.test.js",
     "test:mutations": "node --test test/mutations.test.js",
     "build:site": "node ./scripts/build-site.js",
-    "check:example": "node ./bin/trackables.js check --config examples/basic/trackables.config.json --site-root examples/basic",
-    "check:site": "node ./bin/trackables.js check --config site/trackables.config.json --site-root site"
+    "check:example": "node ./bin/cli.js check --config examples/basic/trackables.config.json --site-root examples/basic",
+    "check:site": "node ./bin/cli.js check --config site/trackables.config.json --site-root site"
   },
   "keywords": [
     "analytics",

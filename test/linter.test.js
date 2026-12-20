@@ -12,7 +12,7 @@ import {
 } from "../src/linter.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const cliPath = path.resolve(__dirname, "..", "bin", "trackables.js");
+const cliPath = path.resolve(__dirname, "..", "bin", "cli.js");
 
 function withTempSite(files, fn) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trackables-lint-"));

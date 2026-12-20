@@ -115,7 +115,22 @@ A production website only ships **4 zero-dependency browser ES modules** (plus y
 | `src/transports.js` | 4.7 KB | 1.5 KB | `sendBeacon`, `fetch`, `console`, `memory` transports |
 | **Total** | **63.0 KB** | **16.9 KB** | **Zero external dependencies (before minification)** |
 
-`bin/trackables.js`, `src/linter.js`, `schemas/`, `test/`, `examples/`, `site/`, and `docs/` are dev/CI-only and are never shipped to browsers.
+`bin/cli.js`, `src/linter.js`, `schemas/`, `test/`, `examples/`, `site/`, and `docs/` are dev/CI-only and are never shipped to browsers.
+
+## Repository Layout
+
+Open the repository root (`trackables/`) as your local workspace:
+
+| Path | Role | Edit directly? |
+|---|---|---|
+| `src/` | Authentic source of truth (`trackables.js` browser collector, `validator.js`, `sanitizers.js`, `transports.js`, `linter.js`, and `.d.ts` types) | **Yes** |
+| `bin/cli.js` | Node.js CLI entry point powering `npx trackables check` / `validate` | **Yes** |
+| `schemas/` | Published Draft 2020-12 JSON Schemas (`trackables-config-v2`, `trackables-event-v2`) | **Yes** |
+| `examples/` | Local lab practice pages (`examples/basic/`) and zero-dep JSONL & SQLite receivers (`examples/receivers/`) | **Yes** |
+| `docs/` | Public documentation & [Ingest Lab Manual](docs/lab-manual.md) | **Yes** |
+| `site/` | Self-contained static playground deployed to GitHub Pages (`trackables.osislive.com`) | **Yes** (except `site/vendor/`) |
+| `site/vendor/trackables/` | Generated copy of `src/` + `schemas/` for static Pages hosting (`npm run build:site`) | **No** (synced via script) |
+| `test/` | Unit, schema, CLI, receiver, and mutation self-test suites (`node:test`) | **Yes** |
 
 ## Emitted Event Shape (`trackables-event` v2)
 
