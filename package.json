@@ -30,7 +30,9 @@
   "scripts": {
     "test": "node --test test/*.test.js",
     "test:mutations": "node --test test/mutations.test.js",
-    "check:example": "node ./bin/trackables.js check --config examples/basic/trackables.config.json --site-root examples/basic"
+    "build:site": "node ./scripts/build-site.js",
+    "check:example": "node ./bin/trackables.js check --config examples/basic/trackables.config.json --site-root examples/basic",
+    "check:site": "node ./bin/trackables.js check --config site/trackables.config.json --site-root site"
   },
   "keywords": [
     "analytics",

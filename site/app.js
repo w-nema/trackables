@@ -1,0 +1,386 @@
+import {
+  createCollector,
+  createMemoryTransport,
+  resolveSurface,
+  validateEvent
+} from "./vendor/trackables/index.js";
+
+const baseConfig = await fetch("./trackables.config.json").then((r) => r.json());
+
+// UI references
+const pillInteracted = document.getElementById("pill-interacted");
+const pillSurface = document.getElementById("pill-surface");
+const pillVisit = document.getElementById("pill-visit");
+const pillBuffer = document.getElementById("pill-buffer");
+const identitySelect = document.getElementById("identity-mode-select");
+const btnFlushNow = document.getElementById("btn-flush-now");
+const btnTestNoEndpoint = document.getElementById("btn-test-no-endpoint");
+const btnClearLog = document.getElementById("btn-clear-log");
+const noEndpointNotice = document.getElementById("no-endpoint-notice");
+
+const panelEvents = document.getElementById("panel-events");
+const panelStats = document.getElementById("panel-stats");
+const panelConfig = document.getElementById("panel-config");
+const configJsonView = document.getElementById("config-json-view");
+const tabEventsCount = document.getElementById("tab-events-count");
+
+const cbsTapBtn = document.getElementById("cbs-tap-btn");
+const cbsBurstBtn = document.getElementById("cbs-burst-btn");
+const cbsTotalEl = document.getElementById("cbs-total");
+const cbsRetainedEl = document.getElementById("cbs-retained");
+const cbsTruncatedEl = document.getElementById("cbs-truncated");
+const ringSlotsEl = document.getElementById("ring-slots");
+
+const faultOutput = document.getElementById("fault-output");
+const dropNotice = document.getElementById("drop-notice");
+
+let activeTab = "events";
+let collector = null;
+let transport = createMemoryTransport();
+let observedLog = [];
+let currentPathname = window.location.pathname || "/";
+let tapSequence = 1;
+let dynamicCounter = 2;
+
+function clone(obj) {
+  return typeof structuredClone === "function" ? structuredClone(obj) : JSON.parse(JSON.stringify(obj));
+}
+
+function escapeHtml(str) {
+  return String(str)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;");
+}
+
+function renderStatus() {
+  if (!collector) return;
+  const interacted = collector.hasInteracted();
+  pillInteracted.textContent = `interacted: ${interacted}`;
+  pillInteracted.className = `pill ${interacted ? "ok" : "warn"}`;
+
+  const resolved = resolveSurface("*", { pathname: currentPathname });
+  pillSurface.textContent = `surface: ${resolved}`;
+
+  const vid = collector.getVisitId();
+  pillVisit.textContent = `visitId: ${vid === null ? "null" : vid.length > 14 ? `${vid.slice(0, 14)}…` : vid}`;
+  pillBuffer.textContent = `buffered: ${collector.getBuffer().length} · flushed: ${transport.events.length}`;
+  tabEventsCount.textContent = String(observedLog.length);
+}
+
+function renderRingVisualizer() {
+  if (!collector) return;
+  const stat = collector.getStats()["ctx-cbs-tap"];
+  if (!stat) return;
+
+  cbsTotalEl.textContent = `count: ${stat.count}`;
+  cbsRetainedEl.textContent = `retained: ${stat.retainedCount} / ${stat.cbs}`;
+  cbsTruncatedEl.textContent = `truncatedCount: ${stat.truncatedCount}`;
+  cbsTruncatedEl.className = `pill ${stat.truncatedCount > 0 ? "warn" : "ok"}`;
+
+  const slots = [];
+  for (let i = 0; i < stat.cbs; i++) {
+    const entry = stat.entries?.[i];
+    if (entry) {
+      slots.push(`<div class="ring-slot filled">#${escapeHtml(entry.payload?.tapSeq ?? "?")}</div>`);
+    } else {
+      slots.push(`<div class="ring-slot">slot ${i + 1}</div>`);
+    }
+  }
+  ringSlotsEl.innerHTML = slots.join("");
+}
+
+function renderEventsPanel() {
+  if (observedLog.length === 0) {
+    panelEvents.innerHTML = `<div class="notice">No events captured yet. Interact with any control on the left.</div>`;
+    return;
+  }
+
+  panelEvents.innerHTML = observedLog
+    .slice(0, 40)
+    .map(({ event, valid }) => {
+      const hasPayload = Object.hasOwn(event, "payload");
+      const policyBadge = hasPayload
+        ? `<span class="pill accent">policy: data</span>`
+        : `<span class="pill ok">policy: ${escapeHtml(event.policy)} · NO PAYLOAD</span>`;
+      const truncBadge =
+        event.truncatedCount > 0
+          ? `<span class="pill warn">truncated: ${event.truncatedCount}</span>`
+          : "";
+      const schemaBadge = valid
+        ? `<span class="pill ok">v2 valid</span>`
+        : `<span class="pill err">invalid</span>`;
+
+      return `
+        <div class="event-card">
+          <div class="event-card-head">
+            <span class="event-ctx">${escapeHtml(event.ctxId)}</span>
+            <div class="row" style="gap: 0.3rem">
+              ${policyBadge}
+              ${truncBadge}
+              ${schemaBadge}
+            </div>
+          </div>
+          <pre>${escapeHtml(JSON.stringify(event, null, 2))}</pre>
+        </div>
+      `;
+    })
+    .join("");
+}
+
+function renderStatsPanel() {
+  if (!collector) return;
+  const stats = Object.values(collector.getStats());
+  const rows = stats
+    .map(
+      (s) => `
+      <tr>
+        <td>${escapeHtml(s.ctxId)}</td>
+        <td>${escapeHtml(s.policy)}</td>
+        <td>${s.count}</td>
+        <td>${s.cbs === null ? "null" : `${s.retainedCount}/${s.cbs}`}</td>
+        <td>${s.truncatedCount}</td>
+      </tr>
+    `
+    )
+    .join("");
+
+  panelStats.innerHTML = `
+    <table class="stats-table">
+      <thead>
+        <tr>
+          <th>ctxId</th>
+          <th>policy</th>
+          <th>count</th>
+          <th>retained/cbs</th>
+          <th>truncated</th>
+        </tr>
+      </thead>
+      <tbody>${rows}</tbody>
+    </table>
+  `;
+}
+
+function renderAll() {
+  renderStatus();
+  renderRingVisualizer();
+  renderEventsPanel();
+  renderStatsPanel();
+}
+
+function mountCollector(identityMode) {
+  if (collector) {
+    collector.detach();
+  }
+  const activeConfig = clone(baseConfig);
+  activeConfig.identity = {
+    mode: identityMode,
+    storageKey: "trackables.visitId"
+  };
+
+  configJsonView.textContent = JSON.stringify(activeConfig, null, 2);
+  transport = createMemoryTransport();
+
+  collector = createCollector(activeConfig, {
+    transport,
+    location: { pathname: currentPathname },
+    getIdentity: () => "host-opaque-session-42",
+    getMeta: (surface) => ({ showcase: "live", surface }),
+    onEvent: (event) => {
+      const check = validateEvent(event);
+      observedLog.unshift({ event, valid: check.valid });
+      renderAll();
+    }
+  });
+
+  const res = collector.attach();
+  if (!res.ok) {
+    faultOutput.textContent = JSON.stringify(res, null, 2);
+  }
+  renderAll();
+}
+
+// Keep `interacted` pill synced as soon as first pointer/key/scroll happens
+for (const evType of ["pointerdown", "keydown", "scroll"]) {
+  window.addEventListener(
+    evType,
+    () => {
+      requestAnimationFrame(renderStatus);
+    },
+    { capture: true, passive: true, once: true }
+  );
+}
+
+// Identity mode switcher
+identitySelect.addEventListener("change", () => {
+  mountCollector(identitySelect.value);
+});
+
+// Flush controls
+btnFlushNow.addEventListener("click", () => {
+  const res = collector.flush({ reason: "manual-button" });
+  noEndpointNotice.classList.remove("hidden", "warn", "err");
+  noEndpointNotice.classList.add("ok");
+  noEndpointNotice.textContent = `flush() → ${JSON.stringify(res)}`;
+  renderStatus();
+});
+
+btnTestNoEndpoint.addEventListener("click", () => {
+  const probe = createCollector(clone(baseConfig), {
+    location: { pathname: currentPathname }
+  });
+  probe.attach();
+  const before = probe.getBuffer().length;
+  const res = probe.flush();
+  const after = probe.getBuffer().length;
+  probe.detach();
+
+  noEndpointNotice.classList.remove("hidden", "ok", "err");
+  noEndpointNotice.classList.add("warn");
+  noEndpointNotice.textContent =
+    `no-endpoint flush() → ${JSON.stringify(res)} (buffer before=${before}, after=${after} — preserved!)`;
+});
+
+btnClearLog.addEventListener("click", () => {
+  observedLog = [];
+  noEndpointNotice.classList.add("hidden");
+  renderAll();
+});
+
+// Inspector tabs
+for (const btn of document.querySelectorAll(".tab-btn")) {
+  btn.addEventListener("click", () => {
+    activeTab = btn.dataset.tab;
+    for (const b of document.querySelectorAll(".tab-btn")) {
+      b.classList.toggle("active", b === btn);
+    }
+    panelEvents.classList.toggle("hidden", activeTab !== "events");
+    panelStats.classList.toggle("hidden", activeTab !== "stats");
+    panelConfig.classList.toggle("hidden", activeTab !== "config");
+    renderAll();
+  });
+}
+
+// Station 1: SPA route transitions
+for (const btn of document.querySelectorAll(".spa-route-btn")) {
+  btn.addEventListener("click", () => {
+    currentPathname = btn.dataset.route;
+    collector.notifyRouteChange({ pathname: currentPathname });
+    renderAll();
+  });
+}
+
+// Station 1: Dynamic DOM injection
+document.getElementById("btn-add-dynamic").addEventListener("click", () => {
+  dynamicCounter += 1;
+  const a = document.createElement("a");
+  a.href = `#item-${dynamicCounter}`;
+  a.className = "dyn-item";
+  a.dataset.itemIndex = String(dynamicCounter);
+  a.textContent = `Dynamic Result #${dynamicCounter}`;
+  document.getElementById("dynamic-list").appendChild(a);
+});
+
+// Prevent navigation jump when clicking dynamic demo hash links
+document.getElementById("dynamic-list").addEventListener("click", (e) => {
+  if (e.target.closest("a.dyn-item")) {
+    e.preventDefault();
+  }
+});
+
+// Station 1: Capture-phase form submit
+document.getElementById("capture-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+});
+
+// Station 1: Dynamic visible card injection
+let visCardCount = 0;
+document.getElementById("btn-inject-visible").addEventListener("click", () => {
+  visCardCount += 1;
+  const card = document.createElement("div");
+  card.className = "visible-box dyn-visible-card";
+  card.style.marginTop = "0.5rem";
+  card.innerHTML = `<strong>Dynamic Visibility Card #${visCardCount}</strong> — registered via <code>MutationObserver</code> + <code>IntersectionObserver</code>.`;
+  document.getElementById("dynamic-visible-host").appendChild(card);
+});
+
+// Station 2: Isolated runtime defense-in-depth sandbox for unsanitized .value drop
+const dropProbeCollector = createCollector(
+  {
+    schemaVersion: 2,
+    configVersion: "2.0-sandbox",
+    flushIntervalMs: 0,
+    identity: { mode: "none" },
+    trackables: [
+      {
+        ctxId: "ctx-unsanitized-probe",
+        surface: "*",
+        trigger: "event",
+        selector: ".unsanitized-probe",
+        jsEvent: "change",
+        policy: "data",
+        propFields: ["value", "name"],
+        cbs: 5
+      }
+    ]
+  },
+  {
+    transport: createMemoryTransport(),
+    onSanitizerDrop: (info) => {
+      dropNotice.classList.remove("hidden", "ok");
+      dropNotice.classList.add("warn");
+      dropNotice.textContent = `onSanitizerDrop fired: ${JSON.stringify(info)} — raw .value was physically dropped!`;
+    },
+    onEvent: (event) => {
+      const check = validateEvent(event);
+      observedLog.unshift({ event, valid: check.valid });
+      renderAll();
+    }
+  }
+);
+dropProbeCollector.attach();
+
+// Station 3: CBS ring-buffer stepper
+cbsTapBtn.addEventListener("click", () => {
+  tapSequence += 1;
+  cbsTapBtn.dataset.tapSeq = String(tapSequence);
+  cbsTapBtn.textContent = `Tap Control (#${tapSequence})`;
+  renderRingVisualizer();
+});
+
+cbsBurstBtn.addEventListener("click", () => {
+  for (let i = 0; i < 7; i++) {
+    cbsTapBtn.click();
+  }
+});
+
+// Station 4: Live fail-closed mutation lab
+for (const btn of document.querySelectorAll(".fault-btn")) {
+  btn.addEventListener("click", () => {
+    const mutated = clone(baseConfig);
+    const fault = btn.dataset.fault;
+
+    if (fault === "missing-jsevent") {
+      mutated.trackables[1].jsEvent = null;
+    } else if (fault === "payload-leak") {
+      mutated.trackables[0].propFields = ["href"];
+    } else if (fault === "unsanitized-input") {
+      const target = mutated.trackables.find((t) => t.ctxId === "ctx-san-length");
+      delete target.sanitizers;
+    } else if (fault === "invalid-cbs") {
+      mutated.trackables[1].cbs = 0;
+    } else if (fault === "extra-prop") {
+      mutated.trackables[0].unexpectedKey = "rejected-by-schema";
+    }
+
+    const testCollector = createCollector(mutated, {
+      document: { addEventListener() {}, removeEventListener() {} },
+      window: { addEventListener() {}, removeEventListener() {}, location: { pathname: "/" } }
+    });
+    const res = testCollector.attach();
+    faultOutput.textContent = JSON.stringify(res, null, 2);
+  });
+}
+
+// Initial mount
+mountCollector("visit");

@@ -16,7 +16,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node-version }}
+      - name: Sync site browser bundle
+        run: npm run build:site
       - name: Run unit, schema, CLI, and mutation tests
         run: npm test
       - name: Lint example site with trackables CLI
         run: npm run check:example
+      - name: Lint showcase site with trackables CLI
+        run: npm run check:site

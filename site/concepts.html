@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Concepts &amp; Schema — trackables v2</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <span>trackables</span>
+          <span class="brand-badge">v2.0 · zero-dep</span>
+        </div>
+        <nav>
+          <div class="nav-links">
+            <a href="index.html" data-nav-item="playground">Interactive Playground</a>
+            <a href="concepts.html" data-nav-item="concepts" class="active">Concepts &amp; Schema</a>
+            <a href="https://github.com/w-nema/trackables" data-nav-item="github" target="_blank" rel="noopener">GitHub</a>
+          </div>
+        </nav>
+      </div>
+    </header>
+
+    <main class="workspace single">
+      <div>
+        <section class="hero">
+          <h1>Core Concepts &amp; Contract Reference</h1>
+          <p>
+            This page itself is a second HTML surface (<code>concepts.html</code>) observed by the same
+            <a href="./trackables.config.json" target="_blank">trackables.config.json</a> — demonstrating wildcard
+            <code>surface: "*"</code> resolution alongside literal surface rules.
+          </p>
+        </section>
+
+        <section id="schema-contract" class="station">
+          <div class="station-header">
+            <h2>1. Declarative Policies</h2>
+            <span class="station-tag">trackables-config v2</span>
+          </div>
+          <p>Every trackable explicitly chooses one of three privacy-bounded policies:</p>
+          <table class="stats-table">
+            <thead>
+              <tr>
+                <th>Policy</th>
+                <th><code>cbs</code></th>
+                <th><code>payload</code> key</th>
+                <th>Use case</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>count</code></td>
+                <td><code>null</code></td>
+                <td>Physically omitted</td>
+                <td>Page loads, form submits, conversion denominators</td>
+              </tr>
+              <tr>
+                <td><code>timestamp</code></td>
+                <td><code>&gt;= 1</code> (or <code>-1</code> dev)</td>
+                <td>Physically omitted</td>
+                <td>Visibility timing, focus timing, interaction cadence</td>
+              </tr>
+              <tr>
+                <td><code>data</code></td>
+                <td><code>&gt;= 1</code> (or <code>-1</code> dev)</td>
+                <td>Declared fields only (≤ 8 keys, ≤ 512 chars)</td>
+                <td>Navigation hrefs, data attributes, sanitized input metadata</td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section class="station">
+          <div class="station-header">
+            <h2>2. Published JSON Schemas</h2>
+            <span class="station-tag">Draft 2020-12 · additionalProperties: false</span>
+          </div>
+          <p>Inspect the exact machine-readable schemas bundled with the package:</p>
+          <div class="row">
+            <a class="btn" href="./vendor/trackables/schemas/trackables-config-v2.schema.json" target="_blank">
+              trackables-config-v2.schema.json
+            </a>
+            <a class="btn" href="./vendor/trackables/schemas/trackables-event-v2.schema.json" target="_blank">
+              trackables-event-v2.schema.json
+            </a>
+          </div>
+        </section>
+
+        <section class="station">
+          <div class="station-header">
+            <h2>3. Quick Browser Integration</h2>
+            <span class="station-tag">Zero build step required</span>
+          </div>
+          <pre>import { createCollector, createBeaconTransport } from "trackables";
+
+const config = await fetch("./trackables.config.json").then((r) => r.json());
+const collector = createCollector(config, {
+  transport: createBeaconTransport("https://telemetry.example.com/ingest"),
+  getMeta: (surface) => ({ release: "2.0.0", surface })
+});
+
+const status = collector.attach();
+if (!status.ok) {
+  console.error("Fail-closed validation errors:", status.errors);
+}</pre>
+        </section>
+
+        <section class="station">
+          <div class="station-header">
+            <h2>4. Live Surface Verification (<code>concepts.html</code>)</h2>
+            <span class="station-tag">Dogfooding</span>
+          </div>
+          <p>Events captured on this surface right now:</p>
+          <pre id="concepts-live-log">Attaching collector...</pre>
+        </section>
+      </div>
+    </main>
+
+    <footer>
+      <span><code>trackables</code> v2 — MIT Licensed · Zero dependencies</span>
+      <span><a href="./index.html">← Back to Interactive Playground</a></span>
+    </footer>
+
+    <script type="module">
+      import { createCollector, createMemoryTransport } from "./vendor/trackables/index.js";
+
+      const config = await fetch("./trackables.config.json").then((r) => r.json());
+      const logEl = document.getElementById("concepts-live-log");
+      const seen = [];
+
+      const collector = createCollector(config, {
+        transport: createMemoryTransport(),
+        getMeta: (surface) => ({ demo: "concepts", surface }),
+        onEvent: (event) => {
+          seen.push(event);
+          logEl.textContent = JSON.stringify(seen, null, 2);
+        }
+      });
+
+      const status = collector.attach();
+      if (!status.ok) {
+        logEl.textContent = JSON.stringify(status.errors, null, 2);
+      }
+    </script>
+  </body>
+</html>

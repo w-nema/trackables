@@ -1,0 +1,157 @@
+{
+  "schemaVersion": 2,
+  "configVersion": "2.0",
+  "flushBatchSize": 10,
+  "flushIntervalMs": 0,
+  "identity": {
+    "mode": "visit",
+    "storageKey": "trackables.visitId"
+  },
+  "trackables": [
+    {
+      "ctxId": "ctx-page-view",
+      "surface": "*",
+      "trigger": "load",
+      "selector": "document",
+      "jsEvent": null,
+      "policy": "count",
+      "cbs": null
+    },
+    {
+      "ctxId": "ctx-nav-click",
+      "surface": "*",
+      "trigger": "event",
+      "selector": "nav .nav-links a",
+      "jsEvent": "click",
+      "policy": "data",
+      "propFields": ["href"],
+      "dataFields": ["navItem"],
+      "cbs": 32
+    },
+    {
+      "ctxId": "ctx-dynamic-item-click",
+      "surface": "index.html",
+      "trigger": "event",
+      "selector": "#dynamic-list a.dyn-item",
+      "jsEvent": "click",
+      "policy": "data",
+      "propFields": ["href"],
+      "dataFields": ["itemIndex"],
+      "cbs": 32
+    },
+    {
+      "ctxId": "ctx-capture-form-submit",
+      "surface": "index.html",
+      "trigger": "event",
+      "selector": "form#capture-form",
+      "jsEvent": "submit",
+      "policy": "count",
+      "cbs": null
+    },
+    {
+      "ctxId": "ctx-capture-field-focus",
+      "surface": "index.html",
+      "trigger": "event",
+      "selector": "input#capture-focus-input",
+      "jsEvent": "focus",
+      "policy": "timestamp",
+      "cbs": 10
+    },
+    {
+      "ctxId": "ctx-visible-sentinel",
+      "surface": "index.html",
+      "trigger": "visible",
+      "selector": "#visible-sentinel",
+      "jsEvent": null,
+      "policy": "timestamp",
+      "cbs": 10
+    },
+    {
+      "ctxId": "ctx-dynamic-visible-card",
+      "surface": "index.html",
+      "trigger": "visible",
+      "selector": "#dynamic-visible-host div",
+      "jsEvent": null,
+      "policy": "timestamp",
+      "cbs": 10
+    },
+    {
+      "ctxId": "ctx-san-length",
+      "surface": "index.html",
+      "trigger": "event",
+      "selector": "input#san-length",
+      "jsEvent": "change",
+      "policy": "data",
+      "propFields": ["value"],
+      "sanitizers": {
+        "value": "lengthBucket"
+      },
+      "cbs": 16
+    },
+    {
+      "ctxId": "ctx-san-nonempty",
+      "surface": "index.html",
+      "trigger": "event",
+      "selector": "input#san-nonempty",
+      "jsEvent": "change",
+      "policy": "data",
+      "propFields": ["value"],
+      "sanitizers": {
+        "value": "nonEmpty"
+      },
+      "cbs": 16
+    },
+    {
+      "ctxId": "ctx-san-hash",
+      "surface": "index.html",
+      "trigger": "event",
+      "selector": "input#san-hash",
+      "jsEvent": "change",
+      "policy": "data",
+      "propFields": ["value"],
+      "sanitizers": {
+        "value": {
+          "type": "hashPrefix",
+          "length": 8
+        }
+      },
+      "cbs": 16
+    },
+    {
+      "ctxId": "ctx-san-allowlist",
+      "surface": "index.html",
+      "trigger": "event",
+      "selector": "input#san-allowlist",
+      "jsEvent": "change",
+      "policy": "data",
+      "propFields": ["value"],
+      "sanitizers": {
+        "value": {
+          "type": "allowlist",
+          "values": ["docs", "pricing", "changelog"],
+          "fallback": "__other__"
+        }
+      },
+      "cbs": 16
+    },
+    {
+      "ctxId": "ctx-cbs-tap",
+      "surface": "index.html",
+      "trigger": "event",
+      "selector": "#cbs-tap-btn",
+      "jsEvent": "click",
+      "policy": "data",
+      "dataFields": ["tapSeq"],
+      "cbs": 5
+    },
+    {
+      "ctxId": "ctx-concepts-section-visible",
+      "surface": "concepts.html",
+      "trigger": "visible",
+      "selector": "#schema-contract",
+      "jsEvent": null,
+      "policy": "timestamp",
+      "cbs": 10
+    }
+  ]
+}

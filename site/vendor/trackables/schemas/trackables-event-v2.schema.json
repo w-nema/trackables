@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/w-nema/trackables/schemas/trackables-event-v2.schema.json",
+  "title": "trackables-event v2",
+  "description": "Base emitted event record produced by trackables Core (schemaVersion 2).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "ts",
+    "visitId",
+    "surface",
+    "ctxId",
+    "policy",
+    "interacted",
+    "truncatedCount",
+    "observedAt",
+    "meta"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+      "description": "UUIDv4 event identifier."
+    },
+    "ts": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO 8601 UTC timestamp when the record was emitted."
+    },
+    "visitId": {
+      "type": ["string", "null"],
+      "description": "Session visit identifier, custom host identity, or null when identity.mode is 'none'."
+    },
+    "surface": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Resolved page leaf / route identifier."
+    },
+    "ctxId": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{1,62}$",
+      "description": "Declared trackable context identifier."
+    },
+    "policy": {
+      "type": "string",
+      "enum": ["count", "timestamp", "data"]
+    },
+    "interacted": {
+      "type": "boolean",
+      "description": "True once the visit has produced a pointerdown, keydown, or scroll event."
+    },
+    "truncatedCount": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of older entries evicted from this trackable's circular buffer."
+    },
+    "observedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO 8601 UTC timestamp when the DOM observation occurred."
+    },
+    "payload": {
+      "type": "object",
+      "maxProperties": 8,
+      "additionalProperties": {
+        "oneOf": [
+          { "type": "string", "maxLength": 512 },
+          { "type": "number" },
+          { "type": "boolean" },
+          { "type": "null" }
+        ]
+      },
+      "description": "Captured properties/data attributes. Only permitted when policy is 'data'."
+    },
+    "meta": {
+      "type": "object",
+      "description": "Opaque host-supplied pass-through metadata."
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": { "policy": { "enum": ["count", "timestamp"] } }
+      },
+      "then": {
+        "not": { "required": ["payload"] }
+      }
+    },
+    {
+      "if": {
+        "properties": { "policy": { "const": "data" } }
+      },
+      "then": {
+        "required": ["payload"]
+      }
+    }
+  ]
+}

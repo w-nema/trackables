@@ -26,8 +26,8 @@ test("published JSON schemas parse cleanly and enforce strict Draft 2020-12 cont
   assert.equal(eventSchema.properties.payload.additionalProperties.oneOf[0].maxLength, 512);
 });
 
-test("Layer 1 codebase, schemas, CLI, package metadata, examples, and README contain zero OSIS references", () => {
-  const dirsToCheck = ["src", "bin", "schemas", "examples"];
+test("Layer 1 codebase, schemas, CLI, package metadata, examples, site, and README contain zero OSIS references", () => {
+  const dirsToCheck = ["src", "bin", "schemas", "examples", "site", "scripts"];
   const filesToCheck = ["package.json", "README.md"];
   const offenders = [];
 
@@ -57,4 +57,23 @@ test("Layer 1 codebase, schemas, CLI, package metadata, examples, and README con
   }
 
   assert.deepEqual(offenders, [], `Found forbidden OSIS reference in Layer 1 files: ${offenders.join(", ")}`);
+});
+
+test("site/vendor/trackables stays byte-identical to src/ and schemas/", () => {
+  const browserFiles = ["index.js", "trackables.js", "validator.js", "sanitizers.js", "transports.js"];
+  for (const file of browserFiles) {
+    const srcContent = fs.readFileSync(path.join(repoRoot, "src", file), "utf8");
+    const vendorContent = fs.readFileSync(path.join(repoRoot, "site", "vendor", "trackables", file), "utf8");
+    assert.equal(vendorContent, srcContent, `site/vendor/trackables/${file} is out of sync with src/${file}`);
+  }
+
+  const schemaFiles = ["trackables-config-v2.schema.json", "trackables-event-v2.schema.json"];
+  for (const file of schemaFiles) {
+    const srcContent = fs.readFileSync(path.join(repoRoot, "schemas", file), "utf8");
+    const vendorContent = fs.readFileSync(
+      path.join(repoRoot, "site", "vendor", "trackables", "schemas", file),
+      "utf8"
+    );
+    assert.equal(vendorContent, srcContent, `site/vendor/trackables/schemas/${file} is out of sync`);
+  }
 });

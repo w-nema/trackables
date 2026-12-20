@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>trackables — Interactive Privacy-First DOM Capture Showcase</title>
+    <meta
+      name="description"
+      content="Live interactive case-in-point showcase for trackables v2: zero-dependency, privacy-first, policy-driven declarative DOM capture and selector linter."
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <span>trackables</span>
+          <span class="brand-badge">v2.0 · zero-dep</span>
+        </div>
+        <nav>
+          <div class="nav-links">
+            <a href="index.html" data-nav-item="playground" class="active">Interactive Playground</a>
+            <a href="concepts.html" data-nav-item="concepts">Concepts &amp; Schema</a>
+            <a href="https://github.com/w-nema/trackables" data-nav-item="github" target="_blank" rel="noopener">GitHub</a>
+          </div>
+        </nav>
+      </div>
+    </header>
+
+    <div class="status-strip">
+      <div class="status-inner">
+        <span id="pill-interacted" class="pill warn">interacted: false</span>
+        <span id="pill-surface" class="pill accent">surface: index.html</span>
+        <span id="pill-visit" class="pill">visitId: —</span>
+        <span id="pill-buffer" class="pill">buffered: 0 · flushed: 0</span>
+        <div class="row" style="margin-left: auto">
+          <label for="identity-mode-select" style="color: var(--muted)">identity.mode:</label>
+          <select id="identity-mode-select">
+            <option value="visit" selected>visit (sessionStorage)</option>
+            <option value="none">none (visitId: null)</option>
+            <option value="custom">custom (getIdentity)</option>
+          </select>
+          <button id="btn-flush-now" class="small primary" type="button">Flush Now</button>
+          <button id="btn-test-no-endpoint" class="small" type="button">Test no-endpoint</button>
+        </div>
+      </div>
+    </div>
+
+    <main class="workspace">
+      <div>
+        <section class="hero">
+          <h1>Declarative, privacy-first DOM capture — live.</h1>
+          <p>
+            Every interaction on this page is captured by <code>trackables</code> v2 directly from
+            <a href="./trackables.config.json" target="_blank">trackables.config.json</a> — validated in CI by
+            <code>trackables check</code>. Interact below and inspect every emitted record in real time.
+          </p>
+        </section>
+
+        <!-- Station 1: Triggers & Dynamic DOM -->
+        <section class="station">
+          <div class="station-header">
+            <h2>1. Triggers: <code>load</code>, Delegated <code>event</code>, and <code>visible</code></h2>
+            <span class="station-tag">Framework-agnostic</span>
+          </div>
+          <p>
+            Static HTML and dynamic SPA DOM nodes are captured automatically with zero framework adapters.
+          </p>
+
+          <div class="subcard">
+            <h3><code>trigger: "load"</code> + SPA Route Transitions</h3>
+            <p>
+              <code>ctx-page-view</code> binds <strong>zero DOM listeners</strong> and emits <code>policy: "count"</code>
+              (physically omitting <code>payload</code>). Simulate an SPA route transition via
+              <code>collector.notifyRouteChange()</code>:
+            </p>
+            <div class="row">
+              <button class="small spa-route-btn" data-route="/" type="button">Route / → index.html</button>
+              <button class="small spa-route-btn" data-route="/pricing" type="button">Route /pricing</button>
+              <button class="small spa-route-btn" data-route="/docs/" type="button">Route /docs/ → docs/index.html</button>
+            </div>
+          </div>
+
+          <div class="subcard">
+            <h3>Document-Level Delegation on Dynamically Rendered DOM</h3>
+            <p>
+              Inject new elements <em>after</em> <code>attach()</code>. Clicking any item matches
+              <code>#dynamic-list a.dyn-item</code> via <code>e.target.closest()</code>:
+            </p>
+            <div class="row">
+              <button id="btn-add-dynamic" class="small primary" type="button">+ Inject Dynamic Link</button>
+            </div>
+            <div id="dynamic-list" class="dyn-list">
+              <a href="#item-1" class="dyn-item" data-item-index="1">Dynamic Result #1</a>
+              <a href="#item-2" class="dyn-item" data-item-index="2">Dynamic Result #2</a>
+            </div>
+          </div>
+
+          <div class="subcard">
+            <h3>Capture-Phase Non-Bubbling Events (<code>focus</code>, <code>submit</code>)</h3>
+            <p>
+              Non-bubbling events are delegated automatically in the capture phase (<code>{ capture: true }</code>):
+            </p>
+            <form id="capture-form" class="row">
+              <input id="capture-focus-input" type="text" placeholder="Focus emits timestamp (no payload)" />
+              <button class="small" type="submit">Submit Form (count)</button>
+            </form>
+          </div>
+
+          <div class="subcard">
+            <h3><code>trigger: "visible"</code> (<code>IntersectionObserver</code> + <code>MutationObserver</code>)</h3>
+            <p>
+              Fires once per surface visit when intersecting the viewport, and auto-registers dynamically inserted cards:
+            </p>
+            <div id="visible-sentinel" class="visible-box">
+              <strong>Static Visibility Sentinel</strong> (<code>#visible-sentinel</code>) — observed under
+              <code>policy: "timestamp"</code> (physically omits <code>payload</code>).
+            </div>
+            <div class="row" style="margin-top: 0.65rem">
+              <button id="btn-inject-visible" class="small" type="button">+ Inject Dynamic Visibility Card</button>
+            </div>
+            <div id="dynamic-visible-host" style="margin-top: 0.65rem"></div>
+          </div>
+        </section>
+
+        <!-- Station 2: Privacy-by-Construction & Sanitizers -->
+        <section class="station">
+          <div class="station-header">
+            <h2>2. Privacy-by-Construction &amp; Free-Text Sanitizers</h2>
+            <span class="station-tag">No raw free-text PII</span>
+          </div>
+          <p>
+            <code>count</code> and <code>timestamp</code> never include a <code>payload</code> key. Reading
+            <code>&lt;input&gt;</code>/<code>&lt;textarea&gt;</code> <code>.value</code> requires an explicit sanitizer
+            — type into any field and press Enter or blur (<code>change</code>):
+          </p>
+
+          <div class="subcard">
+            <div class="grid-2">
+              <div class="field-group">
+                <label for="san-length"><code>lengthBucket</code> (<code>#san-length</code>)</label>
+                <input id="san-length" type="text" placeholder="e.g. hello world → 6-20" />
+              </div>
+              <div class="field-group">
+                <label for="san-nonempty"><code>nonEmpty</code> (<code>#san-nonempty</code>)</label>
+                <input id="san-nonempty" type="text" placeholder="emits true or false" />
+              </div>
+              <div class="field-group">
+                <label for="san-hash"><code>hashPrefix</code> (8-char SHA-256)</label>
+                <input id="san-hash" type="text" placeholder="e.g. abc → ba7816bf" />
+              </div>
+              <div class="field-group">
+                <label for="san-allowlist"><code>allowlist</code> (docs | pricing | changelog)</label>
+                <input id="san-allowlist" type="text" placeholder="other text → __other__" />
+              </div>
+            </div>
+          </div>
+
+          <div class="subcard">
+            <h3>Runtime Defense-in-Depth: Unsanitized <code>.value</code> Drop</h3>
+            <p>
+              Even if a generic <code>.class</code> selector encounters an <code>&lt;input&gt;</code> at runtime without a
+              declared sanitizer, <code>trackables</code> drops <code>value</code> and fires <code>onSanitizerDrop</code>
+              (and <code>trackables check</code> blocks it statically in CI):
+            </p>
+            <div class="row">
+              <input
+                id="runtime-drop-probe"
+                class="unsanitized-probe"
+                name="secret_note"
+                type="text"
+                placeholder="Type secret text & blur..."
+              />
+            </div>
+            <div id="drop-notice" class="notice hidden"></div>
+          </div>
+        </section>
+
+        <!-- Station 3: CBS Ring-Buffer Accounting -->
+        <section class="station">
+          <div class="station-header">
+            <h2>3. Per-Trackable Circular Buffer Size (<code>cbs: 5</code>)</h2>
+            <span class="station-tag">Exact counts · Bounded retention</span>
+          </div>
+          <p>
+            <code>ctx-cbs-tap</code> declares <code>cbs: 5</code>. Click more than 5 times to watch exact
+            <code>count</code> climb without bound while retained entries cap at 5 and <code>truncatedCount</code>
+            records every evicted entry:
+          </p>
+
+          <div class="subcard">
+            <div class="row">
+              <button id="cbs-tap-btn" class="primary" data-tap-seq="1" type="button">Tap Control (#1)</button>
+              <button id="cbs-burst-btn" class="small" type="button">Tap ×7 Burst</button>
+            </div>
+            <div class="metrics-bar">
+              <span id="cbs-total" class="pill accent">count: 0</span>
+              <span id="cbs-retained" class="pill">retained: 0 / 5</span>
+              <span id="cbs-truncated" class="pill ok">truncatedCount: 0</span>
+            </div>
+            <div id="ring-slots" class="ring-slots">
+              <div class="ring-slot">slot 1</div>
+              <div class="ring-slot">slot 2</div>
+              <div class="ring-slot">slot 3</div>
+              <div class="ring-slot">slot 4</div>
+              <div class="ring-slot">slot 5</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Station 4: Fail-Closed Validator & CLI Linter Lab -->
+        <section class="station">
+          <div class="station-header">
+            <h2>4. Fail-Closed Contract &amp; Mutation Lab</h2>
+            <span class="station-tag">bound === 0 on any fault</span>
+          </div>
+          <p>
+            Inject a real contract mutation below and run <code>createCollector(mutated).attach()</code> live. If
+            <em>any</em> trackable is invalid, zero listeners are bound:
+          </p>
+
+          <div class="subcard">
+            <div class="row">
+              <button class="small danger fault-btn" data-fault="missing-jsevent" type="button">
+                event with jsEvent: null
+              </button>
+              <button class="small danger fault-btn" data-fault="payload-leak" type="button">
+                propFields on count policy
+              </button>
+              <button class="small danger fault-btn" data-fault="unsanitized-input" type="button">
+                input .value without sanitizer
+              </button>
+              <button class="small danger fault-btn" data-fault="invalid-cbs" type="button">
+                cbs: 0 on data policy
+              </button>
+              <button class="small danger fault-btn" data-fault="extra-prop" type="button">
+                unknown property
+              </button>
+            </div>
+            <pre id="fault-output">Click any mutation above to verify fail-closed rejection (ok: false, bound: 0).</pre>
+          </div>
+
+          <div class="subcard">
+            <h3>CI Dead-Selector Gate (<code>trackables check</code>)</h3>
+            <p>This live site is linted before deployment with the standalone zero-dependency CLI:</p>
+            <pre>$ npx trackables check --config site/trackables.config.json --site-root site
+PASS: 13 trackable(s) validated across 2 HTML surface(s).</pre>
+          </div>
+        </section>
+      </div>
+
+      <!-- Sticky Live Telemetry Inspector -->
+      <aside class="inspector" aria-label="Live Telemetry Inspector">
+        <div class="inspector-head">
+          <h2>Live Telemetry Inspector</h2>
+          <div class="row">
+            <button id="btn-clear-log" class="small" type="button">Clear</button>
+          </div>
+        </div>
+        <div class="tabs" role="tablist">
+          <button class="tab-btn active" data-tab="events" type="button">Events (<span id="tab-events-count">0</span>)</button>
+          <button class="tab-btn" data-tab="stats" type="button">Ring Buffers</button>
+          <button class="tab-btn" data-tab="config" type="button">Config JSON</button>
+        </div>
+        <div class="inspector-body">
+          <div id="no-endpoint-notice" class="notice warn hidden" style="margin-top: 0; margin-bottom: 0.75rem"></div>
+          <div id="panel-events"></div>
+          <div id="panel-stats" class="hidden"></div>
+          <div id="panel-config" class="hidden">
+            <pre id="config-json-view">Loading config...</pre>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <footer>
+      <span><code>trackables</code> v2 — MIT Licensed · Zero dependencies · Works in any browser or framework</span>
+      <span><a href="./concepts.html">Concepts &amp; Schema</a> · <a href="https://github.com/w-nema/trackables" target="_blank" rel="noopener">github.com/w-nema/trackables</a></span>
+    </footer>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

@@ -121,9 +121,11 @@ Published JSON Schemas (Draft 2020-12):
 ## Development & Mutation Self-Tests
 
 ```bash
-npm test              # Runs schema, validator, runtime, linter, and mutation suites
+npm run build:site     # Syncs browser ESM modules & schemas into site/vendor/trackables/
+npm test               # Runs schema, validator, runtime, linter, and mutation suites
 npm run test:mutations # Runs the mutation self-test suite directly
-npm run check:example # Lints examples/basic against its HTML surfaces
+npm run check:example  # Lints examples/basic against its HTML surfaces
+npm run check:site     # Lints the interactive showcase site/ against its HTML surfaces
 ```
 
 ## License
