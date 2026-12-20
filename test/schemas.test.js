@@ -26,9 +26,9 @@ test("published JSON schemas parse cleanly and enforce strict Draft 2020-12 cont
   assert.equal(eventSchema.properties.payload.additionalProperties.oneOf[0].maxLength, 512);
 });
 
-test("Layer 1 codebase, schemas, CLI, package metadata, examples, site, and README contain zero OSIS references", () => {
+test("Layer 1 codebase, schemas, CLI, package metadata, examples, site, public docs, and README contain zero OSIS references", () => {
   const dirsToCheck = ["src", "bin", "schemas", "examples", "site", "scripts"];
-  const filesToCheck = ["package.json", "README.md"];
+  const filesToCheck = ["package.json", "README.md", "docs/lab-manual.md"];
   const offenders = [];
 
   function scanDir(absDir) {

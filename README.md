@@ -118,6 +118,12 @@ Published JSON Schemas (Draft 2020-12):
 - `schemas/trackables-config-v2.schema.json`
 - `schemas/trackables-event-v2.schema.json`
 
+## Ingest Lab Manual (JSONL, SQLite & Edge Receivers)
+
+See [docs/lab-manual.md](docs/lab-manual.md) for end-to-end `POST` transport recipes (same-origin, cross-origin preflight-free `text/plain` beacon, and `fetch`), plus zero-dependency runnable reference receivers:
+- [examples/receivers/jsonl-server.js](examples/receivers/jsonl-server.js) — append-only daily UTC JSONL files
+- [examples/receivers/sqlite-server.js](examples/receivers/sqlite-server.js) — WAL-mode SQLite (`node:sqlite`) with transactional `INSERT OR IGNORE` deduplication and analytical SQL queries
+
 ## Development & Mutation Self-Tests
 
 ```bash
