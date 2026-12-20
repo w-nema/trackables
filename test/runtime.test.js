@@ -576,3 +576,126 @@ test("flushBatchSize auto-flushes in chunks and transport failures preserve the 
   collector.detach();
 });
 
+test("collector.codeLog() supports try/catch error state, cascaded paths, PII-pattern dropping, and fail-closed rejection", () => {
+  const env = createMockEnv("/");
+  const transport = createMemoryTransport();
+  const drops = [];
+
+  const collector = createCollector(
+    sampleConfig({
+      trackables: [
+        {
+          ctxId: "ctx-page-view",
+          surface: "*",
+          trigger: "load",
+          selector: "document",
+          jsEvent: null,
+          policy: "count",
+          cbs: null
+        },
+        {
+          ctxId: "ctx-app-error",
+          surface: "*",
+          trigger: "code",
+          selector: null,
+          jsEvent: null,
+          policy: "data",
+          dataFields: ["errorCode", "step", "retryCount"],
+          sanitizers: {
+            errorCode: {
+              type: "allowlist",
+              values: ["TIMEOUT", "VALIDATION"],
+              fallback: "__other__"
+            }
+          },
+          cbs: 2
+        },
+        {
+          ctxId: "ctx-session-path",
+          surface: "*",
+          trigger: "code",
+          selector: null,
+          jsEvent: null,
+          policy: "data",
+          dataFields: ["path", "depth"],
+          cbs: 5
+        },
+        {
+          ctxId: "ctx-retry-count",
+          surface: "*",
+          trigger: "code",
+          selector: null,
+          jsEvent: null,
+          policy: "count",
+          cbs: null
+        }
+      ]
+    }),
+    {
+      document: env.doc,
+      window: env.win,
+      storage: env.storage,
+      transport,
+      onSanitizerDrop: (info) => drops.push(info)
+    }
+  );
+
+  // Fail-closed before attach()
+  assert.deepEqual(collector.codeLog("ctx-app-error", { errorCode: "TIMEOUT" }), {
+    ok: false,
+    reason: "not-attached"
+  });
+
+  const attachRes = collector.attach();
+  assert.equal(attachRes.ok, true);
+  assert.equal(attachRes.bound, 0); // load + code bind zero DOM listeners
+
+  // Fail-closed on undeclared ctxId or non-code trackable
+  assert.deepEqual(collector.codeLog("ctx-does-not-exist", {}), { ok: false, reason: "unknown-ctx" });
+  assert.deepEqual(collector.codeLog("ctx-page-view", {}), { ok: false, reason: "not-code-trigger" });
+
+  // 1) try/catch state: strips undeclared keys & applies allowlist sanitizer
+  const errRes = collector.codeLog("ctx-app-error", {
+    errorCode: "TIMEOUT",
+    step: 2,
+    retryCount: 1,
+    secretToken: "must-not-appear"
+  });
+  assert.equal(errRes.ok, true);
+  assert.deepEqual(errRes.event.payload, { errorCode: "TIMEOUT", step: 2, retryCount: 1 });
+  assert.equal(validateEvent(errRes.event).valid, true);
+
+  // Overflow cbs: 2 -> truncatedCount increments
+  collector.codeLog("ctx-app-error", { errorCode: "VALIDATION", step: 3, retryCount: 2 });
+  const thirdErr = collector.codeLog("ctx-app-error", { errorCode: "WEIRD_ERR", step: 4, retryCount: 3 });
+  assert.equal(thirdErr.event.payload.errorCode, "__other__");
+  assert.equal(thirdErr.event.truncatedCount, 1);
+
+  // 2) Cascaded session path: clean path passes; email inside unsanitized path is dropped by PII guard
+  const cleanPath = collector.codeLog("ctx-session-path", {
+    path: "index.html > pricing > checkout",
+    depth: 3
+  });
+  assert.deepEqual(cleanPath.event.payload, { path: "index.html > pricing > checkout", depth: 3 });
+
+  const leakyPath = collector.codeLog("ctx-session-path", {
+    path: "index.html > /users/alice@example.com/settings",
+    depth: 2
+  });
+  assert.equal(leakyPath.ok, true);
+  assert.deepEqual(leakyPath.event.payload, { depth: 2 });
+  assert.equal(Object.hasOwn(leakyPath.event.payload, "path"), false);
+  assert.equal(drops.length, 1);
+  assert.equal(drops[0].reason, "pii-pattern-detected");
+  assert.equal(drops[0].pattern, "email");
+
+  // 3) policy: "count" on trigger: "code" physically omits payload even if data is passed
+  const countRes = collector.codeLog("ctx-retry-count", { ignored: "value" });
+  assert.equal(countRes.ok, true);
+  assert.equal(Object.hasOwn(countRes.event, "payload"), false);
+  assert.equal(validateEvent(countRes.event).valid, true);
+
+  collector.detach();
+});
+
+

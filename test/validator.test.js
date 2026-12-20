@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  detectPiiPattern,
   sanitizeValue,
   sha256Hex,
   validateConfig,
@@ -324,4 +325,61 @@ test("sanitizers and synchronous SHA-256 produce exact expected results", () => 
   assert.equal(validateSanitizerSpec("lengthBucket").valid, true);
   assert.equal(validateSanitizerSpec("bogus").valid, false);
   assert.equal(validateSanitizerSpec({ type: "hashPrefix", length: 2 }).valid, false);
+
+  // PII pattern detector
+  assert.deepEqual(detectPiiPattern("home > pricing > checkout"), { matched: false, pattern: null });
+  assert.deepEqual(detectPiiPattern("/users/alice@example.com/settings"), { matched: true, pattern: "email" });
+  assert.deepEqual(
+    detectPiiPattern("Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U"),
+    { matched: true, pattern: "jwt" }
+  );
+  assert.deepEqual(detectPiiPattern("id 123-45-6789"), { matched: true, pattern: "ssn" });
+  assert.deepEqual(detectPiiPattern("/reset?token=abc123"), { matched: true, pattern: "secret-query-param" });
+});
+
+test("validateConfig enforces trigger: 'code' rules and opt-in requireCodeSanitizers", () => {
+  const validCodeCfg = makeBaseConfig({
+    trackables: [
+      {
+        ctxId: "ctx-session-path",
+        surface: "*",
+        trigger: "code",
+        selector: null,
+        jsEvent: null,
+        policy: "data",
+        dataFields: ["path", "depth"],
+        cbs: 10
+      }
+    ]
+  });
+
+  // Valid in default mode (protected by runtime PII guard)
+  assert.equal(validateConfig(validCodeCfg).valid, true);
+
+  // Rejected in strict requireCodeSanitizers mode
+  const strictRes = validateConfig(validCodeCfg, { requireCodeSanitizers: true });
+  assert.equal(strictRes.valid, false);
+  assert.ok(strictRes.errors.some((e) => e.code === "UNSANITIZED_CODE_DATA_FIELD"));
+
+  // Rejects non-null selector, non-null jsEvent, and propFields on trigger: "code"
+  const badCodeCfg = makeBaseConfig({
+    trackables: [
+      {
+        ctxId: "ctx-bad-code",
+        surface: "*",
+        trigger: "code",
+        selector: "#not-allowed",
+        jsEvent: "click",
+        policy: "data",
+        propFields: ["href"],
+        dataFields: ["step"],
+        cbs: 10
+      }
+    ]
+  });
+  const badRes = validateConfig(badCodeCfg);
+  assert.equal(badRes.valid, false);
+  assert.ok(badRes.errors.some((e) => e.code === "INVALID_CODE_SELECTOR"));
+  assert.ok(badRes.errors.some((e) => e.code === "FORBIDDEN_JS_EVENT"));
+  assert.ok(badRes.errors.some((e) => e.code === "FORBIDDEN_PROP_FIELDS_ON_CODE"));
 });

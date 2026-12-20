@@ -58,6 +58,23 @@
       "jsEvent": null,
       "policy": "timestamp",
       "cbs": 10
+    },
+    {
+      "ctxId": "ctx-app-error",
+      "surface": "*",
+      "trigger": "code",
+      "selector": null,
+      "jsEvent": null,
+      "policy": "data",
+      "dataFields": ["errorCode", "step", "retryCount"],
+      "sanitizers": {
+        "errorCode": {
+          "type": "allowlist",
+          "values": ["TIMEOUT", "VALIDATION", "NETWORK"],
+          "fallback": "__other__"
+        }
+      },
+      "cbs": 16
     }
   ]
 }

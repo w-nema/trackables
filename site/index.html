@@ -210,10 +210,48 @@
           </div>
         </section>
 
-        <!-- Station 4: Fail-Closed Validator & CLI Linter Lab -->
+        <!-- Station 4: Programmatic codeLog() -->
         <section class="station">
           <div class="station-header">
-            <h2>4. Fail-Closed Contract &amp; Mutation Lab</h2>
+            <h2>4. Programmatic <code>codeLog()</code>: <code>try/catch</code> State &amp; Cascaded Paths</h2>
+            <span class="station-tag">trigger: "code" · PII-guarded</span>
+          </div>
+          <p>
+            Capture structured state from <code>try/catch</code> blocks or cascaded session variables using
+            <code>collector.codeLog(ctxId, data)</code>. Undeclared keys are stripped, declared sanitizers apply first,
+            and unsanitized strings pass through the built-in PII-pattern drop guard.
+          </p>
+
+          <div class="subcard">
+            <h3>1) <code>try/catch</code> Error + State (Undeclared Keys Dropped)</h3>
+            <p>
+              Passes <code>{ errorCode, step, retryCount, secretToken }</code> to <code>ctx-app-error</code>.
+              <code>secretToken</code> is not in <code>dataFields</code> and is physically stripped:
+            </p>
+            <div class="row">
+              <button id="btn-codelog-timeout" class="small primary" type="button">Throw TIMEOUT (step 2)</button>
+              <button id="btn-codelog-unknown" class="small" type="button">Throw Custom Error (→ __other__)</button>
+            </div>
+          </div>
+
+          <div class="subcard">
+            <h3>2) Cascaded Session Path + Runtime PII-Pattern Drop Guard</h3>
+            <p>
+              Logs the in-memory navigation trail (<code>ctx-session-path</code>). Test what happens if a developer
+              accidentally passes an email or JWT into an unsanitized <code>path</code> field:
+            </p>
+            <div class="row">
+              <button id="btn-codelog-path" class="small primary" type="button">Log Session Path</button>
+              <button id="btn-codelog-pii" class="small danger" type="button">Inject Email into path (Guard Drops It)</button>
+            </div>
+            <div id="codelog-notice" class="notice hidden"></div>
+          </div>
+        </section>
+
+        <!-- Station 5: Fail-Closed Validator & CLI Linter Lab -->
+        <section class="station">
+          <div class="station-header">
+            <h2>5. Fail-Closed Contract &amp; Mutation Lab</h2>
             <span class="station-tag">bound === 0 on any fault</span>
           </div>
           <p>
@@ -246,7 +284,7 @@
             <h3>CI Dead-Selector Gate (<code>trackables check</code>)</h3>
             <p>This live site is linted before deployment with the standalone zero-dependency CLI:</p>
             <pre>$ npx trackables check --config site/trackables.config.json --site-root site
-PASS: 13 trackable(s) validated across 2 HTML surface(s).</pre>
+PASS: 15 trackable(s) validated across 2 HTML surface(s).</pre>
           </div>
         </section>
       </div>

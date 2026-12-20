@@ -34,10 +34,10 @@ export function resolveLiteralSurfaceFile(
 export function lintTrackables(params: {
   config: unknown;
   siteRoot?: string | null;
-  validationOptions?: { forbidUnboundedCbs?: boolean };
+  validationOptions?: { forbidUnboundedCbs?: boolean; requireCodeSanitizers?: boolean };
 }): LintReport;
 export function lintConfigFile(params: {
   configPath: string;
   siteRoot?: string | null;
-  validationOptions?: { forbidUnboundedCbs?: boolean };
+  validationOptions?: { forbidUnboundedCbs?: boolean; requireCodeSanitizers?: boolean };
 }): LintReport;

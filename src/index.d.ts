@@ -1,4 +1,4 @@
-export type TrackableTrigger = "load" | "event" | "visible";
+export type TrackableTrigger = "load" | "event" | "visible" | "code";
 export type TrackablePolicy = "count" | "timestamp" | "data";
 export type IdentityMode = "visit" | "none" | "custom";
 
@@ -16,7 +16,7 @@ export interface TrackableDefinition {
   ctxId: string;
   surface: string;
   trigger: TrackableTrigger;
-  selector: string;
+  selector: string | null;
   jsEvent: string | null;
   policy: TrackablePolicy;
   cbs: number | null;
@@ -102,8 +102,14 @@ export interface CollectorOptions {
     context: { ctxId?: string; policy?: TrackablePolicy; trigger?: TrackableTrigger; reason?: string; batch?: boolean }
   ) => Record<string, unknown>;
   onEvent?: (event: TrackablesEvent) => void;
-  onSanitizerDrop?: (info: { ctxId: string; field: string; tagName: string; reason: string }) => void;
-  validationOptions?: { forbidUnboundedCbs?: boolean };
+  onSanitizerDrop?: (info: {
+    ctxId: string;
+    field: string;
+    tagName?: string;
+    pattern?: string | null;
+    reason: string;
+  }) => void;
+  validationOptions?: { forbidUnboundedCbs?: boolean; requireCodeSanitizers?: boolean };
   observeMutations?: boolean;
   headers?: Record<string, string>;
   document?: Document;
@@ -146,10 +152,17 @@ export interface TrackableStats {
   entries: Array<{ observedAt: string; payload?: Record<string, PayloadPrimitive> }> | null;
 }
 
+export interface CodeLogResult {
+  ok: boolean;
+  reason?: "not-attached" | "unknown-ctx" | "not-code-trigger" | "surface-mismatch";
+  event?: TrackablesEvent;
+}
+
 export interface Collector {
   attach(): AttachResult;
   detach(): void;
   flush(options?: { reason?: string; maxBatches?: number }): FlushResult | Promise<FlushResult>;
+  codeLog(ctxId: string, data?: Record<string, unknown>): CodeLogResult;
   notifyRouteChange(nextLocation?: { pathname?: string }): { loadRecorded: number };
   getBuffer(): TrackablesEvent[];
   getStats(): Record<string, TrackableStats>;
@@ -178,7 +191,7 @@ export function generateUuidV4(): string;
 
 export function validateConfig(
   config: unknown,
-  options?: { forbidUnboundedCbs?: boolean }
+  options?: { forbidUnboundedCbs?: boolean; requireCodeSanitizers?: boolean }
 ): ValidationResult;
 export function validateEvent(event: unknown): ValidationResult;
 export function stripSelectorAttributeBlocks(selector: string): string;
@@ -186,6 +199,7 @@ export function selectorTargetsFreeTextInput(selector: string): boolean;
 
 export function validateSanitizerSpec(spec: unknown): { valid: boolean; error?: string };
 export function sanitizeValue(rawValue: unknown, spec: SanitizerSpec): PayloadPrimitive;
+export function detectPiiPattern(value: unknown): { matched: boolean; pattern: string | null };
 export function sha256Hex(input: string): string;
 
 export function createFetchTransport(

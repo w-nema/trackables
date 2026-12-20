@@ -286,3 +286,34 @@ export function sanitizeValue(rawValue, spec) {
 
   throw new Error(`Unsupported sanitizer type: ${String(type)}`);
 }
+
+const PII_PATTERNS = [
+  { name: "email", regex: /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i },
+  { name: "jwt", regex: /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{5,}\b/ },
+  { name: "ssn", regex: /\b\d{3}-\d{2}-\d{4}\b/ },
+  {
+    name: "secret-query-param",
+    regex: /[?&](?:email|e-mail|token|access_token|id_token|auth|api_?key|password|passwd|pwd|secret|ssn)=/i
+  }
+];
+
+/**
+ * Defense-in-depth detector for high-confidence structured PII patterns inside unsanitized strings.
+ * Note: regex detection is a safety net, not a proof against arbitrary free-text names—use declared
+ * sanitizers (`allowlist`, `lengthBucket`, `nonEmpty`, `hashPrefix`) for deterministic guarantees.
+ *
+ * @param {unknown} value
+ * @returns {{ matched: boolean, pattern: string | null }}
+ */
+export function detectPiiPattern(value) {
+  if (typeof value !== "string" || value.length === 0) {
+    return { matched: false, pattern: null };
+  }
+  for (const { name, regex } of PII_PATTERNS) {
+    if (regex.test(value)) {
+      return { matched: true, pattern: name };
+    }
+  }
+  return { matched: false, pattern: null };
+}
+

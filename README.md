@@ -16,6 +16,7 @@ Zero-dependency, privacy-first, policy-driven declarative DOM/UI capture and sel
   - `event` uses document-level delegation (`e.target.closest(selector)`) with capture phase for non-bubbling events (`submit`, `focus`, `blur`, `invalid`), automatically capturing React/Vue/Svelte/HTMX/JS-rendered elements.
   - `load` records once per surface arrival (and on SPA `collector.notifyRouteChange()`) while binding zero DOM listeners.
   - `visible` uses `IntersectionObserver` + `MutationObserver`.
+  - `code` (`collector.codeLog(ctxId, data)`) captures declarative `try/catch` error state and cascaded session variables with field allowlisting, sanitizers, `cbs` bounds, and a built-in runtime PII-pattern drop guard (`email`, `jwt`, `ssn`, secret query params).
 - **Bounded ring-buffer accounting (`cbs`)**: Total occurrence counts remain exact and unbounded while per-trackable retained entries cap at `cbs` and track `truncatedCount`.
 - **Zero-PII bot separation (`interacted`)**: Starts `false` and flips `true` on the first `pointerdown`, `keydown`, or `scroll`.
 - **Dead-selector linter CLI (`trackables check`)**: Catches broken `#id`/`.class` selectors, missing HTML surfaces, schema errors, and unsanitized free-text inputs in CI.
@@ -76,6 +77,9 @@ if (!result.ok) {
 
 // For SPAs, notify on route transitions:
 // collector.notifyRouteChange({ pathname: "/pricing" });
+
+// For declared `trigger: "code"` trackables (e.g. try/catch state or cascaded paths):
+// collector.codeLog("ctx-app-error", { errorCode: "TIMEOUT", step: 2, retryCount: 1 });
 ```
 
 Built-in transports:
@@ -96,6 +100,7 @@ Options:
 - `-c, --config <path>`: Path to `trackables-config` v2 JSON file.
 - `-s, --site-root <dir>`: Directory of built HTML files to verify literal surfaces, `#id`/`.class` selector tokens, and `<input>`/`<textarea>` `.value` sanitization.
 - `--forbid-unbounded-cbs`: Reject `cbs: -1` in strict mode.
+- `--require-code-sanitizers`: Require a declared sanitizer on every `dataField` of `trigger: "code"` trackables.
 - `--json`: Emit machine-readable JSON diagnostics.
 
 ## Production Footprint
@@ -104,11 +109,11 @@ A production website only ships **4 zero-dependency browser ES modules** (plus y
 
 | File | Unminified | Gzipped | Role |
 |---|---:|---:|---|
-| `src/trackables.js` | 26.0 KB | 6.7 KB | Collector core, delegation, `cbs` ring buffer, lifecycle flush |
-| `src/validator.js` | 17.7 KB | 4.2 KB | Fail-closed v2 config & event validation |
-| `src/sanitizers.js` | 9.4 KB | 3.2 KB | `allowlist`, `lengthBucket`, `nonEmpty`, `hashPrefix` (SHA-256) |
+| `src/trackables.js` | 28.7 KB | 7.2 KB | Collector core, delegation, `codeLog`, `cbs` ring buffer, lifecycle flush |
+| `src/validator.js` | 19.0 KB | 4.4 KB | Fail-closed v2 config & event validation |
+| `src/sanitizers.js` | 10.5 KB | 3.7 KB | `allowlist`, `lengthBucket`, `nonEmpty`, `hashPrefix` (SHA-256), PII guard |
 | `src/transports.js` | 4.7 KB | 1.5 KB | `sendBeacon`, `fetch`, `console`, `memory` transports |
-| **Total** | **57.8 KB** | **15.6 KB** | **Zero external dependencies (before minification)** |
+| **Total** | **63.0 KB** | **16.9 KB** | **Zero external dependencies (before minification)** |
 
 `bin/trackables.js`, `src/linter.js`, `schemas/`, `test/`, `examples/`, `site/`, and `docs/` are dev/CI-only and are never shipped to browsers.
 

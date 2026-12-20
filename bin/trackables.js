@@ -12,17 +12,18 @@ function printHelp() {
   console.log(`trackables v${pkg.version} — Privacy-first declarative DOM capture linter
 
 Usage:
-  trackables check --config <path> [--site-root <dir>] [--forbid-unbounded-cbs] [--json]
-  trackables check <config-path> [--site-root <dir>] [--forbid-unbounded-cbs] [--json]
-  trackables validate <config-path> [--forbid-unbounded-cbs] [--json]
+  trackables check --config <path> [--site-root <dir>] [--forbid-unbounded-cbs] [--require-code-sanitizers] [--json]
+  trackables check <config-path> [--site-root <dir>] [--forbid-unbounded-cbs] [--require-code-sanitizers] [--json]
+  trackables validate <config-path> [--forbid-unbounded-cbs] [--require-code-sanitizers] [--json]
 
 Options:
-  -c, --config <path>        Path to trackables-config v2 JSON file
-  -s, --site-root <dir>      Directory of built HTML files to check surfaces and selectors against
-      --forbid-unbounded-cbs Reject cbs: -1 in strict validation mode
-      --json                 Output machine-readable JSON report
-  -v, --version              Show CLI version
-  -h, --help                 Show this help message
+  -c, --config <path>          Path to trackables-config v2 JSON file
+  -s, --site-root <dir>        Directory of built HTML files to check surfaces and selectors against
+      --forbid-unbounded-cbs   Reject cbs: -1 in strict validation mode
+      --require-code-sanitizers Require declared sanitizers on all trigger: "code" dataFields
+      --json                   Output machine-readable JSON report
+  -v, --version                Show CLI version
+  -h, --help                   Show this help message
 `);
 }
 
@@ -49,6 +50,7 @@ function parseArgs(argv) {
   let siteRoot = null;
   let json = false;
   let forbidUnboundedCbs = false;
+  let requireCodeSanitizers = false;
 
   for (let i = 1; i < args.length; i++) {
     const arg = args[i];
@@ -62,6 +64,8 @@ function parseArgs(argv) {
       json = true;
     } else if (arg === "--forbid-unbounded-cbs") {
       forbidUnboundedCbs = true;
+    } else if (arg === "--require-code-sanitizers") {
+      requireCodeSanitizers = true;
     } else if (arg === "-h" || arg === "--help") {
       return { command: "help" };
     } else if (arg.startsWith("-")) {
@@ -77,7 +81,14 @@ function parseArgs(argv) {
     return { error: `Missing required config path. Pass --config <path> or a positional path.` };
   }
 
-  return { command, configPath, siteRoot: command === "validate" ? null : siteRoot, json, forbidUnboundedCbs };
+  return {
+    command,
+    configPath,
+    siteRoot: command === "validate" ? null : siteRoot,
+    json,
+    forbidUnboundedCbs,
+    requireCodeSanitizers
+  };
 }
 
 function main() {
@@ -103,7 +114,10 @@ function main() {
     report = lintConfigFile({
       configPath: parsed.configPath,
       siteRoot: parsed.siteRoot,
-      validationOptions: { forbidUnboundedCbs: parsed.forbidUnboundedCbs }
+      validationOptions: {
+        forbidUnboundedCbs: parsed.forbidUnboundedCbs,
+        requireCodeSanitizers: parsed.requireCodeSanitizers
+      }
     });
   } catch (err) {
     if (parsed.json) {

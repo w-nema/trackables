@@ -218,3 +218,45 @@ test("CLI `trackables check` exits 0 on valid site, 1 on failures, and emits val
     }
   );
 });
+
+test("CLI `--require-code-sanitizers` enforces sanitizers on trigger: 'code' dataFields", () => {
+  withTempSite(
+    {
+      "index.html": `<html><body><h1>Home</h1></body></html>`,
+      "code.config.json": JSON.stringify({
+        schemaVersion: 2,
+        configVersion: "2.0",
+        trackables: [
+          {
+            ctxId: "ctx-session-path",
+            surface: "*",
+            trigger: "code",
+            selector: null,
+            jsEvent: null,
+            policy: "data",
+            dataFields: ["path"],
+            cbs: 10
+          }
+        ]
+      })
+    },
+    (siteRoot) => {
+      const cfgPath = path.join(siteRoot, "code.config.json");
+      const defaultRun = spawnSync(
+        process.execPath,
+        [cliPath, "check", "--config", cfgPath, "--site-root", siteRoot, "--json"],
+        { encoding: "utf8" }
+      );
+      assert.equal(defaultRun.status, 0, defaultRun.stderr);
+
+      const strictRun = spawnSync(
+        process.execPath,
+        [cliPath, "check", "--config", cfgPath, "--site-root", siteRoot, "--require-code-sanitizers", "--json"],
+        { encoding: "utf8" }
+      );
+      assert.equal(strictRun.status, 1);
+      const strictJson = JSON.parse(strictRun.stdout);
+      assert.ok(strictJson.errors.some((e) => e.code === "UNSANITIZED_CODE_DATA_FIELD"));
+    }
+  );
+});

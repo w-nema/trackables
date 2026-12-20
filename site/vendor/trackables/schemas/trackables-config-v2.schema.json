@@ -135,11 +135,10 @@
         },
         "trigger": {
           "type": "string",
-          "enum": ["load", "event", "visible"]
+          "enum": ["load", "event", "visible", "code"]
         },
         "selector": {
-          "type": "string",
-          "minLength": 1
+          "type": ["string", "null"]
         },
         "jsEvent": {
           "type": ["string", "null"]
@@ -187,7 +186,7 @@
           "if": { "properties": { "trigger": { "const": "visible" } } },
           "then": {
             "properties": {
-              "selector": { "not": { "const": "document" } },
+              "selector": { "type": "string", "minLength": 1, "not": { "const": "document" } },
               "jsEvent": { "type": "null" }
             }
           }
@@ -196,8 +195,20 @@
           "if": { "properties": { "trigger": { "const": "event" } } },
           "then": {
             "properties": {
-              "selector": { "not": { "const": "document" } },
+              "selector": { "type": "string", "minLength": 1, "not": { "const": "document" } },
               "jsEvent": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "trigger": { "const": "code" } } },
+          "then": {
+            "properties": {
+              "selector": { "type": "null" },
+              "jsEvent": { "type": "null" }
+            },
+            "not": {
+              "required": ["propFields"]
             }
           }
         },

@@ -6,7 +6,7 @@ export const UUID_V4_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9
 export const MAX_PAYLOAD_PROPERTIES = 8;
 export const MAX_PAYLOAD_STRING_LENGTH = 512;
 
-export const VALID_TRIGGERS = Object.freeze(["load", "event", "visible"]);
+export const VALID_TRIGGERS = Object.freeze(["load", "event", "visible", "code"]);
 export const VALID_POLICIES = Object.freeze(["count", "timestamp", "data"]);
 export const VALID_IDENTITY_MODES = Object.freeze(["visit", "none", "custom"]);
 
@@ -87,7 +87,7 @@ export function selectorTargetsFreeTextInput(selector) {
  * Fails closed: returns `{ valid: false, errors }` if any invariant is violated.
  *
  * @param {unknown} config
- * @param {{ forbidUnboundedCbs?: boolean }} [options]
+ * @param {{ forbidUnboundedCbs?: boolean, requireCodeSanitizers?: boolean }} [options]
  * @returns {{ valid: boolean, errors: Array<{ path: string, code: string, message: string }> }}
  */
 export function validateConfig(config, options = {}) {
@@ -246,6 +246,28 @@ export function validateConfig(config, options = {}) {
           'jsEvent must be a non-empty DOM event name when trigger is "event".'
         );
       }
+    } else if (item.trigger === "code") {
+      if (item.selector !== null) {
+        addError(
+          `${prefix}.selector`,
+          "INVALID_CODE_SELECTOR",
+          'selector must be null when trigger is "code".'
+        );
+      }
+      if (item.jsEvent !== null) {
+        addError(
+          `${prefix}.jsEvent`,
+          "FORBIDDEN_JS_EVENT",
+          'jsEvent must be null when trigger is "code".'
+        );
+      }
+      if (item.propFields !== undefined) {
+        addError(
+          `${prefix}.propFields`,
+          "FORBIDDEN_PROP_FIELDS_ON_CODE",
+          'propFields is forbidden when trigger is "code" (use dataFields for programmatic state).'
+        );
+      }
     }
 
     // policy / cbs / propFields / dataFields / sanitizers matrix
@@ -385,6 +407,23 @@ export function validateConfig(config, options = {}) {
           "UNSANITIZED_INPUT_VALUE",
           'Reading ".value" from <input> or <textarea> requires a declared sanitizer for "value".'
         );
+      }
+
+      // Opt-in strict mode: require declared sanitizers on every dataField of `trigger: "code"`
+      if (
+        options.requireCodeSanitizers &&
+        item.trigger === "code" &&
+        Array.isArray(item.dataFields)
+      ) {
+        for (const field of item.dataFields) {
+          if (!isPlainObject(item.sanitizers) || !Object.hasOwn(item.sanitizers, field)) {
+            addError(
+              `${prefix}.sanitizers.${field}`,
+              "UNSANITIZED_CODE_DATA_FIELD",
+              `Strict mode requires a declared sanitizer for code dataField "${field}".`
+            );
+          }
+        }
       }
     }
   });

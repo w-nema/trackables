@@ -4,7 +4,7 @@ import {
   validateConfig,
   validateEvent
 } from "./validator.js";
-import { sanitizeValue } from "./sanitizers.js";
+import { detectPiiPattern, sanitizeValue } from "./sanitizers.js";
 import {
   createBeaconTransport,
   createConsoleTransport,
@@ -15,6 +15,7 @@ import {
 export {
   validateConfig,
   validateEvent,
+  detectPiiPattern,
   sanitizeValue,
   createBeaconTransport,
   createConsoleTransport,
@@ -239,6 +240,54 @@ function extractPayload(trackable, element, onSanitizerDrop) {
   return payload;
 }
 
+function extractCodePayload(trackable, data, onSanitizerDrop) {
+  const payload = {};
+  let propCount = 0;
+
+  const sanitizers = isPlainObject(trackable.sanitizers) ? trackable.sanitizers : null;
+  const source = isPlainObject(data) ? data : null;
+
+  if (!source || !Array.isArray(trackable.dataFields)) {
+    return payload;
+  }
+
+  for (const field of trackable.dataFields) {
+    if (propCount >= MAX_PAYLOAD_PROPERTIES) break;
+    if (!Object.hasOwn(source, field) || source[field] === undefined) continue;
+
+    const raw = source[field];
+    let processed;
+
+    if (sanitizers && Object.hasOwn(sanitizers, field)) {
+      processed = sanitizeValue(raw, sanitizers[field]);
+    } else {
+      if (typeof raw === "string") {
+        const pii = detectPiiPattern(raw);
+        if (pii.matched) {
+          if (typeof onSanitizerDrop === "function") {
+            onSanitizerDrop({
+              ctxId: trackable.ctxId,
+              field,
+              reason: "pii-pattern-detected",
+              pattern: pii.pattern
+            });
+          }
+          continue;
+        }
+      }
+      processed = raw;
+    }
+
+    const clamped = clampPayloadValue(processed);
+    if (clamped !== undefined) {
+      payload[field] = clamped;
+      propCount += 1;
+    }
+  }
+
+  return payload;
+}
+
 /**
  * Create a standalone, zero-dependency, privacy-first `trackables` collector.
  *
@@ -279,6 +328,7 @@ export function createCollector(config, options = {}) {
 
   const queue = [];
   const accumulators = new Map();
+  const trackablesById = new Map();
   const activeDomListeners = [];
   const activeInteractionListeners = [];
   const activeLifecycleListeners = [];
@@ -381,7 +431,7 @@ export function createCollector(config, options = {}) {
     return acc;
   }
 
-  function recordObservation(trackable, element, observedAtOverride) {
+  function recordObservation(trackable, element, observedAtOverride, codeData) {
     const loc = getLocation();
     const resolvedSurface = resolveSurface(trackable.surface, loc);
     const observedDate = observedAtOverride instanceof Date ? observedAtOverride : nowFn();
@@ -393,7 +443,10 @@ export function createCollector(config, options = {}) {
 
     let payload;
     if (trackable.policy === "data") {
-      payload = extractPayload(trackable, element, options.onSanitizerDrop);
+      payload =
+        trackable.trigger === "code"
+          ? extractCodePayload(trackable, codeData, options.onSanitizerDrop)
+          : extractPayload(trackable, element, options.onSanitizerDrop);
     }
 
     if (trackable.policy !== "count") {
@@ -589,9 +642,11 @@ export function createCollector(config, options = {}) {
     }
 
     attached = true;
+    trackablesById.clear();
 
     for (const trackable of config.trackables) {
       ensureAccumulator(trackable);
+      trackablesById.set(trackable.ctxId, trackable);
     }
 
     // Group `event` trackables by `(jsEvent, capture)` for single-listener document delegation
@@ -718,6 +773,36 @@ export function createCollector(config, options = {}) {
     }
 
     attached = false;
+    trackablesById.clear();
+  }
+
+  /**
+   * Programmatically log a declared `trigger: "code"` trackable (e.g. from a `try/catch`
+   * block or a cascaded multi-step navigation variable).
+   *
+   * Fails closed if the collector is not attached, `ctxId` is undeclared, or its trigger
+   * is not `"code"`. Only fields declared in `dataFields` are extracted; unsanitized strings
+   * are checked by the built-in PII-pattern drop guard (`onSanitizerDrop`).
+   *
+   * @param {string} ctxId
+   * @param {Record<string, unknown>} [data]
+   */
+  function codeLog(ctxId, data) {
+    if (!attached) {
+      return { ok: false, reason: "not-attached" };
+    }
+    const trackable = trackablesById.get(ctxId);
+    if (!trackable) {
+      return { ok: false, reason: "unknown-ctx" };
+    }
+    if (trackable.trigger !== "code") {
+      return { ok: false, reason: "not-code-trigger" };
+    }
+    if (!surfaceMatches(trackable.surface, getLocation())) {
+      return { ok: false, reason: "surface-mismatch" };
+    }
+    const event = recordObservation(trackable, null, undefined, data);
+    return { ok: true, event };
   }
 
   /**
@@ -854,6 +939,7 @@ export function createCollector(config, options = {}) {
     attach,
     detach,
     flush,
+    codeLog,
     notifyRouteChange,
     getBuffer,
     getStats,

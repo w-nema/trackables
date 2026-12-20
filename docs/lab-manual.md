@@ -322,7 +322,91 @@ export default {
 
 ---
 
-## 6. Privacy & Hardening Checklist
+## 6. Programmatic Capture with `trigger: "code"` & `collector.codeLog()`
+
+DOM selectors cover user clicks, loads, and visibility, but two common frontend cases originate in application logic rather than a single DOM element:
+1. **Structured error state inside `try/catch`** (e.g., error code, workflow step, retry count).
+2. **Cascaded session behavior** (e.g., an in-memory navigation trail or multi-step funnel state).
+
+Declare them explicitly in `trackables.config.json` with `trigger: "code"`, `selector: null`, `jsEvent: null` (and `dataFields` only—`propFields` is forbidden because no DOM element is involved):
+
+```json
+{
+  "ctxId": "ctx-checkout-error",
+  "surface": "*",
+  "trigger": "code",
+  "selector": null,
+  "jsEvent": null,
+  "policy": "data",
+  "dataFields": ["errorCode", "step", "retryCount"],
+  "sanitizers": {
+    "errorCode": {
+      "type": "allowlist",
+      "values": ["TIMEOUT", "VALIDATION", "NETWORK"],
+      "fallback": "__other__"
+    }
+  },
+  "cbs": 16
+},
+{
+  "ctxId": "ctx-session-path",
+  "surface": "*",
+  "trigger": "code",
+  "selector": null,
+  "jsEvent": null,
+  "policy": "data",
+  "dataFields": ["path", "depth"],
+  "cbs": 10
+}
+```
+
+Then invoke `collector.codeLog(ctxId, data)` from code:
+
+```js
+// 1) try/catch with state — undeclared keys (token, email, err.stack) are dropped automatically
+try {
+  await submitOrder(state);
+} catch (err) {
+  collector.codeLog("ctx-checkout-error", {
+    errorCode: err.code,
+    step: state.step,
+    retryCount: state.retries,
+    authToken: state.token // not in dataFields -> physically ignored
+  });
+}
+
+// 2) Cascaded navigation path stored in a JS variable
+collector.codeLog("ctx-session-path", {
+  path: navTrail.join(" > "),
+  depth: navTrail.length
+});
+```
+
+### Guarding Against Accidental PII in `codeLog()` Fields
+
+What if a developer passes a route like `/users/alice@example.com/settings` into a legitimate unsanitized `path` field?
+
+1. **Built-in runtime PII guard (enabled by default):** Every unsanitized string field in `codeLog()` is checked by `detectPiiPattern()` for high-confidence structured PII (`email`, `jwt`, `ssn`, and `secret-query-param` such as `?email=` or `?token=`). Matching fields are **physically dropped** before emit and reported to `onSanitizerDrop({ ctxId, field, reason: "pii-pattern-detected", pattern })`.
+2. **Opt-in strict sanitizer enforcement:** Pass `requireCodeSanitizers: true` (or `npx trackables check --require-code-sanitizers ...` in CI) to reject *any* `trigger: "code"` `dataField` that lacks an explicit sanitizer (`allowlist`, `lengthBucket`, `nonEmpty`, or `hashPrefix`).
+3. **Honest limit:** Pattern matching is a safety net, not a mathematical proof—regex cannot reliably detect arbitrary person names like `"Jane Doe"` inside free text. Whenever strict zero-PII guarantees are required, attach an `allowlist` or `hashPrefix` sanitizer to every string field.
+
+### Example SQLite Query for Programmatic Errors & Paths
+
+```sql
+-- Top checkout error codes by workflow step
+SELECT
+  json_extract(payload_json, '$.errorCode') AS error_code,
+  json_extract(payload_json, '$.step') AS step,
+  COUNT(*) AS occurrences
+FROM events
+WHERE ctx_id = 'ctx-checkout-error' AND payload_json IS NOT NULL
+GROUP BY error_code, step
+ORDER BY occurrences DESC;
+```
+
+---
+
+## 7. Privacy & Hardening Checklist
 
 - **Validate server-side (`validateEvent`)**: Never store raw unvalidated client JSON; reconstruct stored records from allowlisted fields only.
 - **Cap payload & batch size**: Enforce both byte limits (e.g., `64 KiB`) and per-batch event count caps (e.g., `200`).

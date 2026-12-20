@@ -25,6 +25,7 @@ export {
 
 export {
   SANITIZER_TYPES,
+  detectPiiPattern,
   sanitizeValue,
   sha256Hex,
   validateSanitizerSpec

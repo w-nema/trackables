@@ -36,12 +36,14 @@ const ringSlotsEl = document.getElementById("ring-slots");
 
 const faultOutput = document.getElementById("fault-output");
 const dropNotice = document.getElementById("drop-notice");
+const codeLogNotice = document.getElementById("codelog-notice");
 
 let activeTab = "events";
 let collector = null;
 let transport = createMemoryTransport();
 let observedLog = [];
 let currentPathname = window.location.pathname || "/";
+const sessionNavTrail = [resolveSurface("*", { pathname: currentPathname })];
 let tapSequence = 1;
 let dynamicCounter = 2;
 
@@ -189,6 +191,12 @@ function mountCollector(identityMode) {
     location: { pathname: currentPathname },
     getIdentity: () => "host-opaque-session-42",
     getMeta: (surface) => ({ showcase: "live", surface }),
+    onSanitizerDrop: (info) => {
+      codeLogNotice.classList.remove("hidden", "ok");
+      codeLogNotice.classList.add("warn");
+      codeLogNotice.textContent =
+        `onSanitizerDrop fired: ${JSON.stringify(info)} — raw PII was physically dropped before emit!`;
+    },
     onEvent: (event) => {
       const check = validateEvent(event);
       observedLog.unshift({ event, valid: check.valid });
@@ -340,6 +348,8 @@ document.getElementById("btn-sim-fetch-fallback").addEventListener("click", () =
 for (const btn of document.querySelectorAll(".spa-route-btn")) {
   btn.addEventListener("click", () => {
     currentPathname = btn.dataset.route;
+    sessionNavTrail.push(resolveSurface("*", { pathname: currentPathname }));
+    if (sessionNavTrail.length > 8) sessionNavTrail.shift();
     collector.notifyRouteChange({ pathname: currentPathname });
     renderAll();
   });
@@ -429,7 +439,55 @@ cbsBurstBtn.addEventListener("click", () => {
   }
 });
 
-// Station 4: Live fail-closed mutation lab
+// Station 4: Programmatic codeLog() demos
+document.getElementById("btn-codelog-timeout").addEventListener("click", () => {
+  try {
+    const err = new Error("Upstream checkout timeout");
+    err.code = "TIMEOUT";
+    throw err;
+  } catch (err) {
+    const res = collector.codeLog("ctx-app-error", {
+      errorCode: err.code,
+      step: 2,
+      retryCount: 1,
+      secretToken: "sk_live_dropped_automatically"
+    });
+    codeLogNotice.classList.remove("hidden", "warn");
+    codeLogNotice.classList.add("ok");
+    codeLogNotice.textContent = `codeLog("ctx-app-error") → payload=${JSON.stringify(res.event?.payload)} (secretToken stripped)`;
+  }
+});
+
+document.getElementById("btn-codelog-unknown").addEventListener("click", () => {
+  const res = collector.codeLog("ctx-app-error", {
+    errorCode: "UNEXPECTED_DB_LOCK_alice@example.com",
+    step: 3,
+    retryCount: 2
+  });
+  codeLogNotice.classList.remove("hidden", "warn");
+  codeLogNotice.classList.add("ok");
+  codeLogNotice.textContent = `allowlist sanitized errorCode → payload=${JSON.stringify(res.event?.payload)}`;
+});
+
+document.getElementById("btn-codelog-path").addEventListener("click", () => {
+  const pathStr = sessionNavTrail.join(" > ");
+  const res = collector.codeLog("ctx-session-path", {
+    path: pathStr,
+    depth: sessionNavTrail.length
+  });
+  codeLogNotice.classList.remove("hidden", "warn");
+  codeLogNotice.classList.add("ok");
+  codeLogNotice.textContent = `codeLog("ctx-session-path") → payload=${JSON.stringify(res.event?.payload)}`;
+});
+
+document.getElementById("btn-codelog-pii").addEventListener("click", () => {
+  collector.codeLog("ctx-session-path", {
+    path: "index.html > /users/alice@example.com/settings",
+    depth: sessionNavTrail.length + 1
+  });
+});
+
+// Station 5: Live fail-closed mutation lab
 for (const btn of document.querySelectorAll(".fault-btn")) {
   btn.addEventListener("click", () => {
     const mutated = clone(baseConfig);

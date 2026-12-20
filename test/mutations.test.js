@@ -66,6 +66,16 @@ function baselineConfig() {
         propFields: ["value"],
         sanitizers: { value: "lengthBucket" },
         cbs: 4
+      },
+      {
+        ctxId: "ctx-session-path",
+        surface: "*",
+        trigger: "code",
+        selector: null,
+        jsEvent: null,
+        policy: "data",
+        dataFields: ["path", "depth"],
+        cbs: 5
       }
     ]
   };
@@ -283,6 +293,20 @@ test("config & linter mutations: every single fault is caught", () => {
         html["index.html"] = html["index.html"].replace("hero-banner", "hero-v2");
       },
       expectedCode: "DEAD_SELECTOR_ID"
+    },
+    {
+      name: "code trigger with non-null selector",
+      mutateConfig: (cfg) => {
+        cfg.trackables[4].selector = "body";
+      },
+      expectedCode: "INVALID_CODE_SELECTOR"
+    },
+    {
+      name: "code trigger with propFields",
+      mutateConfig: (cfg) => {
+        cfg.trackables[4].propFields = ["href"];
+      },
+      expectedCode: "FORBIDDEN_PROP_FIELDS_ON_CODE"
     }
   ];
 
