@@ -5,6 +5,12 @@ import {
   resolveSurface,
   validateEvent
 } from "./vendor/trackables/index.js";
+import {
+  MIRROR_STORAGE_KEY,
+  appendMirroredEvent,
+  clearMirroredEvents,
+  readMirroredEvents
+} from "./storage-mirror.js";
 
 const baseConfig = await fetch("./trackables.config.json").then((r) => r.json());
 
@@ -16,7 +22,7 @@ const pillBuffer = document.getElementById("pill-buffer");
 const identitySelect = document.getElementById("identity-mode-select");
 const btnFlushNow = document.getElementById("btn-flush-now");
 const btnTestNoEndpoint = document.getElementById("btn-test-no-endpoint");
-const btnClearLog = document.getElementById("btn-clear-log");
+const btnClearStorage = document.getElementById("btn-clear-storage");
 const noEndpointNotice = document.getElementById("no-endpoint-notice");
 
 const panelEvents = document.getElementById("panel-events");
@@ -41,7 +47,7 @@ const codeLogNotice = document.getElementById("codelog-notice");
 let activeTab = "events";
 let collector = null;
 let transport = createMemoryTransport();
-let observedLog = [];
+let observedLog = readMirroredEvents();
 let currentPathname = window.location.pathname || "/";
 const sessionNavTrail = [resolveSurface("*", { pathname: currentPathname })];
 let tapSequence = 1;
@@ -199,7 +205,7 @@ function mountCollector(identityMode) {
     },
     onEvent: (event) => {
       const check = validateEvent(event);
-      observedLog.unshift({ event, valid: check.valid });
+      observedLog = appendMirroredEvent(event, check.valid);
       renderAll();
     }
   });
@@ -252,10 +258,20 @@ btnTestNoEndpoint.addEventListener("click", () => {
     `no-endpoint flush() → ${JSON.stringify(res)} (buffer before=${before}, after=${after} — preserved!)`;
 });
 
-btnClearLog.addEventListener("click", () => {
-  observedLog = [];
-  noEndpointNotice.classList.add("hidden");
+btnClearStorage.addEventListener("click", () => {
+  observedLog = clearMirroredEvents();
+  noEndpointNotice.classList.remove("hidden", "warn", "err");
+  noEndpointNotice.classList.add("ok");
+  noEndpointNotice.textContent = `Cleared "${MIRROR_STORAGE_KEY}" from localStorage.`;
   renderAll();
+});
+
+// Keep inspector synced if another tab (e.g., concepts.html) writes to localStorage
+window.addEventListener("storage", (e) => {
+  if (e.key === MIRROR_STORAGE_KEY) {
+    observedLog = readMirroredEvents();
+    renderAll();
+  }
 });
 
 // Inspector tabs
@@ -418,7 +434,7 @@ const dropProbeCollector = createCollector(
     },
     onEvent: (event) => {
       const check = validateEvent(event);
-      observedLog.unshift({ event, valid: check.valid });
+      observedLog = appendMirroredEvent(event, check.valid);
       renderAll();
     }
   }

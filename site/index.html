@@ -292,9 +292,12 @@ PASS: 15 trackable(s) validated across 2 HTML surface(s).</pre>
       <!-- Sticky Live Telemetry Inspector -->
       <aside class="inspector" aria-label="Live Telemetry Inspector">
         <div class="inspector-head">
-          <h2>Live Telemetry Inspector</h2>
+          <div class="row" style="gap: 0.45rem">
+            <h2>Live Telemetry Inspector</h2>
+            <span class="pill" title="Events are mirrored in localStorage by this showcase so page switches stay visible">localStorage</span>
+          </div>
           <div class="row">
-            <button id="btn-clear-log" class="small" type="button">Clear</button>
+            <button id="btn-clear-storage" class="small danger" type="button">Clear localStorage</button>
           </div>
         </div>
         <div class="tabs" role="tablist">

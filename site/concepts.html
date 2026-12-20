@@ -112,9 +112,15 @@ if (!status.ok) {
         <section class="station">
           <div class="station-header">
             <h2>4. Live Surface Verification (<code>concepts.html</code>)</h2>
-            <span class="station-tag">Dogfooding</span>
+            <div class="row" style="gap: 0.45rem">
+              <span class="pill">localStorage mirror</span>
+              <button id="btn-concepts-clear-storage" class="small danger" type="button">Clear localStorage</button>
+            </div>
           </div>
-          <p>Events captured on this surface right now:</p>
+          <p>
+            Mirrored events across page switches (<code>index.html</code> ↔ <code>concepts.html</code>). Navigate back
+            to the playground to see these events preserved in the Live Telemetry Inspector:
+          </p>
           <pre id="concepts-live-log">Attaching collector...</pre>
         </section>
       </div>
@@ -126,18 +132,45 @@ if (!status.ok) {
     </footer>
 
     <script type="module">
-      import { createCollector, createMemoryTransport } from "./vendor/trackables/index.js";
+      import {
+        createCollector,
+        createMemoryTransport,
+        validateEvent
+      } from "./vendor/trackables/index.js";
+      import {
+        appendMirroredEvent,
+        clearMirroredEvents,
+        readMirroredEvents
+      } from "./storage-mirror.js";
 
       const config = await fetch("./trackables.config.json").then((r) => r.json());
       const logEl = document.getElementById("concepts-live-log");
-      const seen = [];
+      const clearBtn = document.getElementById("btn-concepts-clear-storage");
+
+      function renderMirrored(entries) {
+        if (entries.length === 0) {
+          logEl.textContent = "localStorage cleared. Reload or navigate to capture new events.";
+          return;
+        }
+        logEl.textContent = JSON.stringify(
+          entries.map((e) => e.event),
+          null,
+          2
+        );
+      }
+
+      renderMirrored(readMirroredEvents());
+
+      clearBtn.addEventListener("click", () => {
+        renderMirrored(clearMirroredEvents());
+      });
 
       const collector = createCollector(config, {
         transport: createMemoryTransport(),
         getMeta: (surface) => ({ demo: "concepts", surface }),
         onEvent: (event) => {
-          seen.push(event);
-          logEl.textContent = JSON.stringify(seen, null, 2);
+          const check = validateEvent(event);
+          renderMirrored(appendMirroredEvent(event, check.valid));
         }
       });
 
