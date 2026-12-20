@@ -2,6 +2,8 @@
 
 Zero-dependency, privacy-first, policy-driven declarative DOM/UI capture and selector linter.
 
+**Live interactive playground:** https://trackables.osislive.com
+
 ## Why `trackables`?
 
 - **Declarative & schema-enforced (`schemaVersion: 2`)**: Define what to observe in JSON (`ctxId`, `surface`, `trigger`, `selector`, `jsEvent`, `policy`, `cbs`). Invalid configs **fail closed** (`bound === 0`) before binding a single listener.
@@ -95,6 +97,20 @@ Options:
 - `-s, --site-root <dir>`: Directory of built HTML files to verify literal surfaces, `#id`/`.class` selector tokens, and `<input>`/`<textarea>` `.value` sanitization.
 - `--forbid-unbounded-cbs`: Reject `cbs: -1` in strict mode.
 - `--json`: Emit machine-readable JSON diagnostics.
+
+## Production Footprint
+
+A production website only ships **4 zero-dependency browser ES modules** (plus your site's `trackables.config.json`)—no build step required, and any bundler collapses them into a single file:
+
+| File | Unminified | Gzipped | Role |
+|---|---:|---:|---|
+| `src/trackables.js` | 26.0 KB | 6.7 KB | Collector core, delegation, `cbs` ring buffer, lifecycle flush |
+| `src/validator.js` | 17.7 KB | 4.2 KB | Fail-closed v2 config & event validation |
+| `src/sanitizers.js` | 9.4 KB | 3.2 KB | `allowlist`, `lengthBucket`, `nonEmpty`, `hashPrefix` (SHA-256) |
+| `src/transports.js` | 4.7 KB | 1.5 KB | `sendBeacon`, `fetch`, `console`, `memory` transports |
+| **Total** | **57.8 KB** | **15.6 KB** | **Zero external dependencies (before minification)** |
+
+`bin/trackables.js`, `src/linter.js`, `schemas/`, `test/`, `examples/`, `site/`, and `docs/` are dev/CI-only and are never shipped to browsers.
 
 ## Emitted Event Shape (`trackables-event` v2)
 
