@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>trackables — Basic Example</title>
+    <style>
+      body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+      nav .nav-links { display: flex; gap: 1rem; margin-bottom: 1.5rem; }
+      pre { background: #111827; color: #e5e7eb; padding: 1rem; border-radius: 6px; overflow-x: auto; font-size: 0.85rem; }
+      section { margin-top: 2rem; padding: 1rem; border: 1px solid #d1d5db; border-radius: 6px; }
+    </style>
+  </head>
+  <body>
+    <nav>
+      <div class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="about.html">About</a>
+      </div>
+    </nav>
+
+    <h1>trackables Example</h1>
+    <p>Interact with the controls below to inspect emitted <code>trackables-event</code> v2 records.</p>
+
+    <button id="primary-cta" data-action="get-started" type="button">Get Started</button>
+
+    <section>
+      <label for="search-input">Sanitized Search Input (emits length bucket only):</label>
+      <input id="search-input" type="search" placeholder="Type and blur..." />
+    </section>
+
+    <section id="feature-section">
+      <h2>Visibility Tracked Section</h2>
+      <p>Observed once per route visit via <code>IntersectionObserver</code> under policy <code>timestamp</code>.</p>
+    </section>
+
+    <h2>Captured Events</h2>
+    <pre id="event-log">Waiting for events...</pre>
+
+    <script type="module">
+      import { createCollector, createConsoleTransport } from "../../src/trackables.js";
+
+      const config = await fetch("./trackables.config.json").then((r) => r.json());
+      const logEl = document.getElementById("event-log");
+      const seen = [];
+
+      const collector = createCollector(config, {
+        transport: createConsoleTransport(),
+        onEvent: (event) => {
+          seen.push(event);
+          logEl.textContent = JSON.stringify(seen, null, 2);
+        }
+      });
+
+      const status = collector.attach();
+      if (!status.ok) {
+        logEl.textContent = JSON.stringify(status.errors, null, 2);
+      }
+    </script>
+  </body>
+</html>

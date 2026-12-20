@@ -1,0 +1,131 @@
+# trackables
+
+Zero-dependency, privacy-first, policy-driven declarative DOM/UI capture and selector linter.
+
+## Why `trackables`?
+
+- **Declarative & schema-enforced (`schemaVersion: 2`)**: Define what to observe in JSON (`ctxId`, `surface`, `trigger`, `selector`, `jsEvent`, `policy`, `cbs`). Invalid configs **fail closed** (`bound === 0`) before binding a single listener.
+- **Privacy by construction**:
+  - `count` and `timestamp` policies **physically omit** the `payload` key from emitted events.
+  - `data` policy reads only declared `propFields` / `dataFields` (capped at 8 properties and 512-char strings).
+  - Reading `<input>` or `<textarea>` `.value` without an approved sanitizer (`allowlist`, `lengthBucket`, `nonEmpty`, `hashPrefix`) is rejected statically and dropped at runtime.
+  - No cookies, no IP address, no User-Agent, no HTTP Referer (`credentials: "omit"`, `referrerPolicy: "no-referrer"`).
+- **Framework-agnostic (Static HTML + SPA)**:
+  - `event` uses document-level delegation (`e.target.closest(selector)`) with capture phase for non-bubbling events (`submit`, `focus`, `blur`, `invalid`), automatically capturing React/Vue/Svelte/HTMX/JS-rendered elements.
+  - `load` records once per surface arrival (and on SPA `collector.notifyRouteChange()`) while binding zero DOM listeners.
+  - `visible` uses `IntersectionObserver` + `MutationObserver`.
+- **Bounded ring-buffer accounting (`cbs`)**: Total occurrence counts remain exact and unbounded while per-trackable retained entries cap at `cbs` and track `truncatedCount`.
+- **Zero-PII bot separation (`interacted`)**: Starts `false` and flips `true` on the first `pointerdown`, `keydown`, or `scroll`.
+- **Dead-selector linter CLI (`trackables check`)**: Catches broken `#id`/`.class` selectors, missing HTML surfaces, schema errors, and unsanitized free-text inputs in CI.
+
+## Quick Start
+
+### 1. Define `trackables.config.json`
+
+```json
+{
+  "schemaVersion": 2,
+  "configVersion": "2.0",
+  "flushBatchSize": 20,
+  "flushIntervalMs": 5000,
+  "identity": {
+    "mode": "visit",
+    "storageKey": "trackables.visitId"
+  },
+  "trackables": [
+    {
+      "ctxId": "ctx-page-view",
+      "surface": "*",
+      "trigger": "load",
+      "selector": "document",
+      "jsEvent": null,
+      "policy": "count",
+      "cbs": null
+    },
+    {
+      "ctxId": "ctx-nav-link-click",
+      "surface": "index.html",
+      "trigger": "event",
+      "selector": "nav .nav-links a",
+      "jsEvent": "click",
+      "policy": "data",
+      "propFields": ["href"],
+      "cbs": 32
+    }
+  ]
+}
+```
+
+### 2. Attach in the Browser (ESM, Zero Dependencies)
+
+```js
+import { createCollector, createBeaconTransport } from "trackables";
+import config from "./trackables.config.json" with { type: "json" };
+
+const collector = createCollector(config, {
+  transport: createBeaconTransport("https://telemetry.example.com/ingest"),
+  getMeta: (surface) => ({ appVersion: "1.0.0", surface })
+});
+
+const result = collector.attach();
+if (!result.ok) {
+  console.error("Invalid trackables config:", result.errors);
+}
+
+// For SPAs, notify on route transitions:
+// collector.notifyRouteChange({ pathname: "/pricing" });
+```
+
+Built-in transports:
+- `createBeaconTransport(endpoint, options)` (`navigator.sendBeacon` with `fetch(..., { keepalive: true })` fallback)
+- `createFetchTransport(endpoint, options)` (`fetch(..., { keepalive: true, credentials: "omit", referrerPolicy: "no-referrer" })`)
+- `createConsoleTransport(logger)` (dev debugging)
+- `createMemoryTransport()` (offline inspection & unit tests)
+
+If no `endpoint` or `transport` is configured, `collector.flush()` returns `{ sent: false, reason: "no-endpoint" }` and **preserves the buffer**.
+
+### 3. Lint Config & HTML Selectors in CI
+
+```bash
+npx trackables check --config trackables.config.json --site-root ./dist
+```
+
+Options:
+- `-c, --config <path>`: Path to `trackables-config` v2 JSON file.
+- `-s, --site-root <dir>`: Directory of built HTML files to verify literal surfaces, `#id`/`.class` selector tokens, and `<input>`/`<textarea>` `.value` sanitization.
+- `--forbid-unbounded-cbs`: Reject `cbs: -1` in strict mode.
+- `--json`: Emit machine-readable JSON diagnostics.
+
+## Emitted Event Shape (`trackables-event` v2)
+
+```json
+{
+  "id": "550e8400-e29b-41d4-a716-446655440000",
+  "ts": "2026-12-19T20:30:00.123Z",
+  "visitId": "550e8400-e29b-41d4-a716-446655440001",
+  "surface": "index.html",
+  "ctxId": "ctx-nav-link-click",
+  "policy": "data",
+  "interacted": true,
+  "truncatedCount": 0,
+  "observedAt": "2026-12-19T20:29:59.980Z",
+  "payload": { "href": "about.html" },
+  "meta": {}
+}
+```
+
+Published JSON Schemas (Draft 2020-12):
+- `schemas/trackables-config-v2.schema.json`
+- `schemas/trackables-event-v2.schema.json`
+
+## Development & Mutation Self-Tests
+
+```bash
+npm test              # Runs schema, validator, runtime, linter, and mutation suites
+npm run test:mutations # Runs the mutation self-test suite directly
+npm run check:example # Lints examples/basic against its HTML surfaces
+```
+
+## License
+
+MIT

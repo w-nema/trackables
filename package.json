@@ -1,0 +1,57 @@
+{
+  "name": "trackables",
+  "version": "2.0.0",
+  "description": "Zero-dependency, privacy-first, policy-driven declarative DOM/UI capture and selector linter",
+  "type": "module",
+  "main": "./src/index.js",
+  "types": "./src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "import": "./src/index.js"
+    },
+    "./linter": {
+      "types": "./src/linter.d.ts",
+      "import": "./src/linter.js"
+    },
+    "./schemas/config": "./schemas/trackables-config-v2.schema.json",
+    "./schemas/event": "./schemas/trackables-event-v2.schema.json"
+  },
+  "bin": {
+    "trackables": "./bin/trackables.js"
+  },
+  "files": [
+    "bin/",
+    "schemas/",
+    "src/",
+    "LICENSE",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "test:mutations": "node --test test/mutations.test.js",
+    "check:example": "node ./bin/trackables.js check --config examples/basic/trackables.config.json --site-root examples/basic"
+  },
+  "keywords": [
+    "analytics",
+    "telemetry",
+    "privacy",
+    "dom",
+    "declarative",
+    "css-selector",
+    "linter",
+    "zero-dependency"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/w-nema/trackables.git"
+  },
+  "homepage": "https://github.com/w-nema/trackables#readme",
+  "bugs": {
+    "url": "https://github.com/w-nema/trackables/issues"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

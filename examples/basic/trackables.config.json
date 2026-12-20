@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 2,
+  "configVersion": "2.0",
+  "flushBatchSize": 20,
+  "flushIntervalMs": 5000,
+  "identity": {
+    "mode": "visit",
+    "storageKey": "trackables.visitId"
+  },
+  "trackables": [
+    {
+      "ctxId": "ctx-page-view",
+      "surface": "*",
+      "trigger": "load",
+      "selector": "document",
+      "jsEvent": null,
+      "policy": "count",
+      "cbs": null
+    },
+    {
+      "ctxId": "ctx-nav-link-click",
+      "surface": "*",
+      "trigger": "event",
+      "selector": "nav .nav-links a",
+      "jsEvent": "click",
+      "policy": "data",
+      "propFields": ["href"],
+      "cbs": 32
+    },
+    {
+      "ctxId": "ctx-cta-click",
+      "surface": "index.html",
+      "trigger": "event",
+      "selector": "#primary-cta",
+      "jsEvent": "click",
+      "policy": "data",
+      "dataFields": ["action"],
+      "cbs": 10
+    },
+    {
+      "ctxId": "ctx-search-length",
+      "surface": "index.html",
+      "trigger": "event",
+      "selector": "input#search-input",
+      "jsEvent": "change",
+      "policy": "data",
+      "propFields": ["value"],
+      "sanitizers": {
+        "value": "lengthBucket"
+      },
+      "cbs": 32
+    },
+    {
+      "ctxId": "ctx-feature-visible",
+      "surface": "index.html",
+      "trigger": "visible",
+      "selector": "#feature-section",
+      "jsEvent": null,
+      "policy": "timestamp",
+      "cbs": 10
+    }
+  ]
+}

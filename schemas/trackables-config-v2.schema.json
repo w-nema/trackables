@@ -1,0 +1,259 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/w-nema/trackables/schemas/trackables-config-v2.schema.json",
+  "title": "trackables-config v2",
+  "description": "Declarative privacy-first DOM/UI capture configuration contract (schemaVersion 2).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "configVersion", "trackables"],
+  "properties": {
+    "schemaVersion": {
+      "const": 2,
+      "description": "Contract schema version. Must be 2."
+    },
+    "configVersion": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Non-empty string identifying the tracking configuration version."
+    },
+    "flushBatchSize": {
+      "type": "integer",
+      "minimum": 1,
+      "default": 20,
+      "description": "Transport batch size. Strictly governs transport batching, never per-trackable ring-buffer retention."
+    },
+    "flushIntervalMs": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 5000,
+      "description": "Periodic flush interval in milliseconds. 0 disables timer-based flushing."
+    },
+    "identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": ["visit", "none", "custom"],
+          "default": "visit",
+          "description": "Visit identity mode: sessionStorage UUIDv4 ('visit'), stateless null ('none'), or host-supplied ('custom')."
+        },
+        "storageKey": {
+          "type": "string",
+          "minLength": 1,
+          "default": "trackables.visitId",
+          "description": "sessionStorage key used when identity.mode is 'visit'."
+        }
+      }
+    },
+    "trackables": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/trackable"
+      },
+      "description": "Non-empty list of trackable definitions with unique ctxId values."
+    }
+  },
+  "$defs": {
+    "sanitizerSpec": {
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": ["allowlist", "lengthBucket", "nonEmpty", "hashPrefix"]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "values"],
+          "properties": {
+            "type": { "const": "allowlist" },
+            "values": {
+              "type": "array",
+              "items": { "type": "string" }
+            },
+            "fallback": {
+              "type": ["string", "null"],
+              "default": "__other__"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type"],
+          "properties": {
+            "type": { "const": "lengthBucket" },
+            "buckets": {
+              "type": "array",
+              "minItems": 1,
+              "items": { "type": "integer", "minimum": 0 }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type"],
+          "properties": {
+            "type": { "const": "nonEmpty" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type"],
+          "properties": {
+            "type": { "const": "hashPrefix" },
+            "length": {
+              "type": "integer",
+              "minimum": 4,
+              "maximum": 32,
+              "default": 8
+            },
+            "salt": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "trackable": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ctxId", "surface", "trigger", "selector", "jsEvent", "policy", "cbs"],
+      "properties": {
+        "ctxId": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{1,62}$",
+          "description": "Unique trackable identifier."
+        },
+        "surface": {
+          "type": "string",
+          "minLength": 1,
+          "description": "'*' for every surface/route or a literal surface identifier."
+        },
+        "trigger": {
+          "type": "string",
+          "enum": ["load", "event", "visible"]
+        },
+        "selector": {
+          "type": "string",
+          "minLength": 1
+        },
+        "jsEvent": {
+          "type": ["string", "null"]
+        },
+        "policy": {
+          "type": "string",
+          "enum": ["count", "timestamp", "data"]
+        },
+        "cbs": {
+          "oneOf": [
+            { "type": "null" },
+            { "type": "integer", "minimum": 1 },
+            { "const": -1 }
+          ],
+          "description": "Per-trackable Circular Buffer Size. Must be null for 'count', integer >= 1 or -1 for 'timestamp'/'data'."
+        },
+        "propFields": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "dataFields": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "sanitizers": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/sanitizerSpec" }
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "trigger": { "const": "load" } } },
+          "then": {
+            "properties": {
+              "selector": { "const": "document" },
+              "jsEvent": { "type": "null" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "trigger": { "const": "visible" } } },
+          "then": {
+            "properties": {
+              "selector": { "not": { "const": "document" } },
+              "jsEvent": { "type": "null" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "trigger": { "const": "event" } } },
+          "then": {
+            "properties": {
+              "selector": { "not": { "const": "document" } },
+              "jsEvent": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "policy": { "const": "count" } } },
+          "then": {
+            "properties": {
+              "cbs": { "type": "null" }
+            },
+            "not": {
+              "anyOf": [
+                { "required": ["propFields"] },
+                { "required": ["dataFields"] },
+                { "required": ["sanitizers"] }
+              ]
+            }
+          }
+        },
+        {
+          "if": { "properties": { "policy": { "const": "timestamp" } } },
+          "then": {
+            "properties": {
+              "cbs": {
+                "oneOf": [
+                  { "type": "integer", "minimum": 1 },
+                  { "const": -1 }
+                ]
+              }
+            },
+            "not": {
+              "anyOf": [
+                { "required": ["propFields"] },
+                { "required": ["dataFields"] },
+                { "required": ["sanitizers"] }
+              ]
+            }
+          }
+        },
+        {
+          "if": { "properties": { "policy": { "const": "data" } } },
+          "then": {
+            "properties": {
+              "cbs": {
+                "oneOf": [
+                  { "type": "integer", "minimum": 1 },
+                  { "const": -1 }
+                ]
+              }
+            },
+            "anyOf": [
+              { "required": ["propFields"] },
+              { "required": ["dataFields"] }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}
