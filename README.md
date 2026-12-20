@@ -78,8 +78,8 @@ if (!result.ok) {
 // For SPAs, notify on route transitions:
 // collector.notifyRouteChange({ pathname: "/pricing" });
 
-// For declared `trigger: "code"` trackables (e.g. try/catch state or cascaded paths):
-// collector.codeLog("ctx-app-error", { errorCode: "TIMEOUT", step: 2, retryCount: 1 });
+// For declared `trigger: "code"` trackables (dataFields defaults to ["module", "fn"]):
+// collector.codeLog("ctx-app-error", { module: "checkout.js", fn: "submitOrder", errorCode: "TIMEOUT", step: 2 });
 ```
 
 Built-in transports:

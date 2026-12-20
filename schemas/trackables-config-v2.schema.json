@@ -205,7 +205,10 @@
           "then": {
             "properties": {
               "selector": { "type": "null" },
-              "jsEvent": { "type": "null" }
+              "jsEvent": { "type": "null" },
+              "dataFields": {
+                "default": ["module", "fn"]
+              }
             },
             "not": {
               "required": ["propFields"]
@@ -260,7 +263,8 @@
             },
             "anyOf": [
               { "required": ["propFields"] },
-              { "required": ["dataFields"] }
+              { "required": ["dataFields"] },
+              { "properties": { "trigger": { "const": "code" } } }
             ]
           }
         }

@@ -9,6 +9,7 @@ export const MAX_PAYLOAD_STRING_LENGTH = 512;
 export const VALID_TRIGGERS = Object.freeze(["load", "event", "visible", "code"]);
 export const VALID_POLICIES = Object.freeze(["count", "timestamp", "data"]);
 export const VALID_IDENTITY_MODES = Object.freeze(["visit", "none", "custom"]);
+export const DEFAULT_CODE_DATA_FIELDS = Object.freeze(["module", "fn"]);
 
 const TOP_LEVEL_KEYS = new Set([
   "schemaVersion",
@@ -328,7 +329,8 @@ export function validateConfig(config, options = {}) {
 
       const hasProp = item.propFields !== undefined;
       const hasData = item.dataFields !== undefined;
-      if (!hasProp && !hasData) {
+      const usesDefaultCodeDataFields = item.trigger === "code" && !hasProp && !hasData;
+      if (!hasProp && !hasData && !usesDefaultCodeDataFields) {
         addError(
           prefix,
           "MISSING_DATA_DECLARATION",
@@ -336,7 +338,7 @@ export function validateConfig(config, options = {}) {
         );
       }
 
-      const declaredFields = new Set();
+      const declaredFields = new Set(usesDefaultCodeDataFields ? DEFAULT_CODE_DATA_FIELDS : []);
 
       if (hasProp) {
         if (!Array.isArray(item.propFields) || item.propFields.length === 0) {
@@ -410,12 +412,11 @@ export function validateConfig(config, options = {}) {
       }
 
       // Opt-in strict mode: require declared sanitizers on every dataField of `trigger: "code"`
-      if (
-        options.requireCodeSanitizers &&
-        item.trigger === "code" &&
-        Array.isArray(item.dataFields)
-      ) {
-        for (const field of item.dataFields) {
+      if (options.requireCodeSanitizers && item.trigger === "code") {
+        const effectiveCodeFields = Array.isArray(item.dataFields)
+          ? item.dataFields
+          : DEFAULT_CODE_DATA_FIELDS;
+        for (const field of effectiveCodeFields) {
           if (!isPlainObject(item.sanitizers) || !Object.hasOwn(item.sanitizers, field)) {
             addError(
               `${prefix}.sanitizers.${field}`,

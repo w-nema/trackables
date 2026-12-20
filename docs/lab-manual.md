@@ -328,7 +328,7 @@ DOM selectors cover user clicks, loads, and visibility, but two common frontend 
 1. **Structured error state inside `try/catch`** (e.g., error code, workflow step, retry count).
 2. **Cascaded session behavior** (e.g., an in-memory navigation trail or multi-step funnel state).
 
-Declare them explicitly in `trackables.config.json` with `trigger: "code"`, `selector: null`, `jsEvent: null` (and `dataFields` only—`propFields` is forbidden because no DOM element is involved):
+Declare them explicitly in `trackables.config.json` with `trigger: "code"`, `selector: null`, `jsEvent: null` (and `dataFields` only—`propFields` is forbidden because no DOM element is involved). Under `policy: "data"`, `dataFields` defaults to `["module", "fn"]` when omitted, or you can include `"module"` and `"fn"` alongside domain fields:
 
 ```json
 {
@@ -338,7 +338,7 @@ Declare them explicitly in `trackables.config.json` with `trigger: "code"`, `sel
   "selector": null,
   "jsEvent": null,
   "policy": "data",
-  "dataFields": ["errorCode", "step", "retryCount"],
+  "dataFields": ["module", "fn", "errorCode", "step", "retryCount"],
   "sanitizers": {
     "errorCode": {
       "type": "allowlist",
@@ -355,7 +355,7 @@ Declare them explicitly in `trackables.config.json` with `trigger: "code"`, `sel
   "selector": null,
   "jsEvent": null,
   "policy": "data",
-  "dataFields": ["path", "depth"],
+  "dataFields": ["module", "fn", "path", "depth"],
   "cbs": 10
 }
 ```
@@ -368,6 +368,8 @@ try {
   await submitOrder(state);
 } catch (err) {
   collector.codeLog("ctx-checkout-error", {
+    module: "checkout.js",
+    fn: "submitOrder",
     errorCode: err.code,
     step: state.step,
     retryCount: state.retries,
@@ -377,6 +379,8 @@ try {
 
 // 2) Cascaded navigation path stored in a JS variable
 collector.codeLog("ctx-session-path", {
+  module: "router.js",
+  fn: "recordTrail",
   path: navTrail.join(" > "),
   depth: navTrail.length
 });

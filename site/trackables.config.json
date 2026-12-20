@@ -160,7 +160,7 @@
       "selector": null,
       "jsEvent": null,
       "policy": "data",
-      "dataFields": ["errorCode", "step", "retryCount"],
+      "dataFields": ["module", "fn", "errorCode", "step", "retryCount"],
       "sanitizers": {
         "errorCode": {
           "type": "allowlist",
@@ -177,7 +177,7 @@
       "selector": null,
       "jsEvent": null,
       "policy": "data",
-      "dataFields": ["path", "depth"],
+      "dataFields": ["module", "fn", "path", "depth"],
       "cbs": 10
     }
   ]

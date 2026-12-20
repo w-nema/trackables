@@ -628,6 +628,15 @@ test("collector.codeLog() supports try/catch error state, cascaded paths, PII-pa
           jsEvent: null,
           policy: "count",
           cbs: null
+        },
+        {
+          ctxId: "ctx-code-default-fields",
+          surface: "*",
+          trigger: "code",
+          selector: null,
+          jsEvent: null,
+          policy: "data",
+          cbs: 5
         }
       ]
     }),
@@ -694,6 +703,16 @@ test("collector.codeLog() supports try/catch error state, cascaded paths, PII-pa
   assert.equal(countRes.ok, true);
   assert.equal(Object.hasOwn(countRes.event, "payload"), false);
   assert.equal(validateEvent(countRes.event).valid, true);
+
+  // 4) Omitting dataFields on trigger: "code", policy: "data" defaults to ["module", "fn"]
+  const defaultFieldsRes = collector.codeLog("ctx-code-default-fields", {
+    module: "checkout.js",
+    fn: "submitOrder",
+    extraKey: "stripped"
+  });
+  assert.equal(defaultFieldsRes.ok, true);
+  assert.deepEqual(defaultFieldsRes.event.payload, { module: "checkout.js", fn: "submitOrder" });
+  assert.equal(validateEvent(defaultFieldsRes.event).valid, true);
 
   collector.detach();
 });

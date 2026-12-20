@@ -1,4 +1,5 @@
 import {
+  DEFAULT_CODE_DATA_FIELDS,
   MAX_PAYLOAD_PROPERTIES,
   MAX_PAYLOAD_STRING_LENGTH,
   validateConfig,
@@ -246,12 +247,13 @@ function extractCodePayload(trackable, data, onSanitizerDrop) {
 
   const sanitizers = isPlainObject(trackable.sanitizers) ? trackable.sanitizers : null;
   const source = isPlainObject(data) ? data : null;
+  const fields = Array.isArray(trackable.dataFields) ? trackable.dataFields : DEFAULT_CODE_DATA_FIELDS;
 
-  if (!source || !Array.isArray(trackable.dataFields)) {
+  if (!source) {
     return payload;
   }
 
-  for (const field of trackable.dataFields) {
+  for (const field of fields) {
     if (propCount >= MAX_PAYLOAD_PROPERTIES) break;
     if (!Object.hasOwn(source, field) || source[field] === undefined) continue;
 

@@ -182,6 +182,7 @@ export const UUID_V4_PATTERN: RegExp;
 export const VALID_TRIGGERS: readonly TrackableTrigger[];
 export const VALID_POLICIES: readonly TrackablePolicy[];
 export const VALID_IDENTITY_MODES: readonly IdentityMode[];
+export const DEFAULT_CODE_DATA_FIELDS: readonly ["module", "fn"];
 export const SANITIZER_TYPES: readonly string[];
 export const NON_BUBBLING_EVENTS: ReadonlySet<string>;
 

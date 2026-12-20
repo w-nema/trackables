@@ -356,6 +356,25 @@ test("validateConfig enforces trigger: 'code' rules and opt-in requireCodeSaniti
   // Valid in default mode (protected by runtime PII guard)
   assert.equal(validateConfig(validCodeCfg).valid, true);
 
+  // Omitting dataFields on trigger: "code", policy: "data" uses schema default ["module", "fn"]
+  const defaultFieldsCfg = makeBaseConfig({
+    trackables: [
+      {
+        ctxId: "ctx-code-defaults",
+        surface: "*",
+        trigger: "code",
+        selector: null,
+        jsEvent: null,
+        policy: "data",
+        cbs: 10
+      }
+    ]
+  });
+  assert.equal(validateConfig(defaultFieldsCfg).valid, true);
+  const strictDefaultRes = validateConfig(defaultFieldsCfg, { requireCodeSanitizers: true });
+  assert.equal(strictDefaultRes.valid, false);
+  assert.equal(strictDefaultRes.errors.filter((e) => e.code === "UNSANITIZED_CODE_DATA_FIELD").length, 2);
+
   // Rejected in strict requireCodeSanitizers mode
   const strictRes = validateConfig(validCodeCfg, { requireCodeSanitizers: true });
   assert.equal(strictRes.valid, false);

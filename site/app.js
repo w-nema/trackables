@@ -463,6 +463,8 @@ document.getElementById("btn-codelog-timeout").addEventListener("click", () => {
     throw err;
   } catch (err) {
     const res = collector.codeLog("ctx-app-error", {
+      module: "app.js",
+      fn: "submitCheckout",
       errorCode: err.code,
       step: 2,
       retryCount: 1,
@@ -476,6 +478,8 @@ document.getElementById("btn-codelog-timeout").addEventListener("click", () => {
 
 document.getElementById("btn-codelog-unknown").addEventListener("click", () => {
   const res = collector.codeLog("ctx-app-error", {
+    module: "app.js",
+    fn: "submitCheckout",
     errorCode: "UNEXPECTED_DB_LOCK_alice@example.com",
     step: 3,
     retryCount: 2
@@ -488,6 +492,8 @@ document.getElementById("btn-codelog-unknown").addEventListener("click", () => {
 document.getElementById("btn-codelog-path").addEventListener("click", () => {
   const pathStr = sessionNavTrail.join(" > ");
   const res = collector.codeLog("ctx-session-path", {
+    module: "app.js",
+    fn: "logSessionPath",
     path: pathStr,
     depth: sessionNavTrail.length
   });
@@ -498,6 +504,8 @@ document.getElementById("btn-codelog-path").addEventListener("click", () => {
 
 document.getElementById("btn-codelog-pii").addEventListener("click", () => {
   collector.codeLog("ctx-session-path", {
+    module: "app.js",
+    fn: "logSessionPath",
     path: "index.html > /users/alice@example.com/settings",
     depth: sessionNavTrail.length + 1
   });
