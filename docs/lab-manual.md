@@ -391,8 +391,8 @@ collector.codeLog("ctx-session-path", {
 What if a developer passes a route like `/users/alice@example.com/settings` into a legitimate unsanitized `path` field?
 
 1. **Built-in runtime PII guard (enabled by default):** Every unsanitized string field in `codeLog()` is checked by `detectPiiPattern()` for high-confidence structured PII (`email`, `jwt`, `ssn`, and `secret-query-param` such as `?email=` or `?token=`). Matching fields are **physically dropped** before emit and reported to `onSanitizerDrop({ ctxId, field, reason: "pii-pattern-detected", pattern })`.
-2. **Opt-in strict sanitizer enforcement:** Pass `requireCodeSanitizers: true` (or `npx trackables check --require-code-sanitizers ...` in CI) to reject *any* `trigger: "code"` `dataField` that lacks an explicit sanitizer (`allowlist`, `lengthBucket`, `nonEmpty`, or `hashPrefix`).
-3. **Honest limit:** Pattern matching is a safety net, not a mathematical proof—regex cannot reliably detect arbitrary person names like `"Jane Doe"` inside free text. Whenever strict zero-PII guarantees are required, attach an `allowlist` or `hashPrefix` sanitizer to every string field.
+2. **Opt-in strict sanitizer enforcement:** Pass `requireCodeSanitizers: true` (or `npx trackables check --require-code-sanitizers ...` in CI) to reject *any* `trigger: "code"` `dataField` that lacks an explicit sanitizer (`allowlist`, `lengthBucket`, `nonEmpty`, `hashPrefix`, or `scrubText`).
+3. **Honest limit:** Pattern matching is a safety net, not a mathematical proof—regex cannot reliably detect arbitrary person names like `"Jane Doe"` inside free text. Whenever strict zero-PII guarantees are required, attach `allowlist` or `hashPrefix`, or combine `scrubText` with `unlinkIdentity: true` and receiver-side k-anonymity thresholding (Section 7).
 
 ### Example SQLite Query for Programmatic Errors & Paths
 
@@ -410,7 +410,84 @@ ORDER BY occurrences DESC;
 
 ---
 
-## 7. Privacy & Hardening Checklist
+## 7. Anonymous Semantic Text (`scrubText`), `unlinkIdentity`, & k-Anonymity Release
+
+Some UX questions—such as discovering which topics return **zero results** in site search—benefit from short semantic keywords, yet raw search queries can leak accidental PII or chain into user profiles. `trackables` solves this across three layers working together:
+
+1. **Client-side `scrubText` sanitizer:** Fails closed (`null` + `onSanitizerDrop({ reason: "scrub-text-dropped" })`) if `detectPiiPattern()` matches or if a URL, API token, bearer secret, phone number, or IPv4 address appears. Otherwise strips punctuation and optionally digit-bearing tokens (`dropDigits: true`), lowercases, and caps output to short words (`maxTokens: 4`, `maxTokenLength: 24`).
+2. **Per-trackable `unlinkIdentity: true`:** Physically forces `visitId: null` on events emitted by that specific trackable even when top-level `identity.mode` is `"visit"`, so scrubbed phrases can never be linked to a visitor's session funnel.
+3. **Receiver-side k-anonymity gate (`aggregateKAnonymous`):** Suppresses any phrase observed fewer than `minCount` times (default `5`) and skips visit-linked rows (`visitId !== null`) by default, so rare typos or uniquely identifying inputs never reach reports or published datasets.
+
+> **Tip for site search boxes:** Pass queries via URL fragments (`search.html#q=...`) rather than query strings (`search.html?q=...`) so standard web server access logs never record typed search text alongside client IP addresses.
+
+### Config Declaration
+
+```json
+{
+  "ctxId": "ctx-search-zero-hit",
+  "surface": "search.html",
+  "trigger": "code",
+  "selector": null,
+  "jsEvent": null,
+  "policy": "data",
+  "dataFields": ["phrase"],
+  "sanitizers": {
+    "phrase": {
+      "type": "scrubText",
+      "maxTokens": 4,
+      "maxTokenLength": 24,
+      "dropDigits": true,
+      "lowercase": true
+    }
+  },
+  "unlinkIdentity": true,
+  "cbs": 32
+}
+```
+
+### Browser Invocation (Zero-Hit Only)
+
+```js
+if (searchResults.length === 0) {
+  collector.codeLog("ctx-search-zero-hit", { phrase: rawQuery });
+  // Example: "How to pin Python notebooks 2026?" -> visitId: null, payload: { phrase: "how to pin python" }
+  // Example: "contact alice@example.com"         -> visitId: null, payload: { phrase: null } + onSanitizerDrop
+}
+```
+
+### Receiver Aggregation with `aggregateKAnonymous()`
+
+```js
+import { aggregateKAnonymous } from "./examples/receivers/common.js";
+
+const report = aggregateKAnonymous(events, {
+  ctxId: "ctx-search-zero-hit",
+  field: "phrase",
+  minCount: 5 // drop every phrase seen < 5 times
+});
+// report.released         -> [{ value: "python notebook", count: 9 }, ...]
+// report.suppressedTerms  -> count of distinct rare phrases withheld (raw text never returned)
+// report.skippedLinked    -> any row with visitId !== null refused by default
+```
+
+### Equivalent SQLite k-Anonymity Query
+
+```sql
+SELECT
+  json_extract(payload_json, '$.phrase') AS phrase,
+  COUNT(*) AS occurrences
+FROM events
+WHERE ctx_id = 'ctx-search-zero-hit'
+  AND visit_id IS NULL
+  AND json_extract(payload_json, '$.phrase') IS NOT NULL
+GROUP BY phrase
+HAVING COUNT(*) >= 5
+ORDER BY occurrences DESC, phrase ASC;
+```
+
+---
+
+## 8. Privacy & Hardening Checklist
 
 - **Validate server-side (`validateEvent`)**: Never store raw unvalidated client JSON; reconstruct stored records from allowlisted fields only.
 - **Cap payload & batch size**: Enforce both byte limits (e.g., `64 KiB`) and per-batch event count caps (e.g., `200`).

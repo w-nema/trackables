@@ -10,9 +10,11 @@ Zero-dependency, privacy-first, policy-driven declarative DOM/UI capture and sel
 - **Privacy by construction**:
   - `count` and `timestamp` policies **physically omit** the `payload` key from emitted events.
   - `data` policy reads only declared `propFields` / `dataFields` (capped at 8 properties and 512-char strings).
-  - Reading `<input>` or `<textarea>` `.value` without an approved sanitizer (`allowlist`, `lengthBucket`, `nonEmpty`, `hashPrefix`) is rejected statically and dropped at runtime.
+  - Reading `<input>` or `<textarea>` `.value` without an approved sanitizer (`allowlist`, `lengthBucket`, `nonEmpty`, `hashPrefix`, `scrubText`) is rejected statically and dropped at runtime.
+  - **`scrubText` sanitizer** strips emails, URLs, API tokens, phone numbers, IPs, punctuation, and optionally digits (`dropDigits: true`), lowercasing and capping short semantic phrases (e.g., `maxTokens: 4`, `maxTokenLength: 24`) while firing `onSanitizerDrop` when PII is blocked.
   - No cookies, no IP address, no User-Agent, no HTTP Referer (`credentials: "omit"`, `referrerPolicy: "no-referrer"`).
   - `visitId` is strictly **UUIDv4-only or `null`** across all identity modes (`visit`, `none`, and `custom`)—non-UUID values (emails, usernames, integer IDs) returned by `getIdentity()` fail closed to `null` via `onSanitizerDrop`.
+  - **Per-trackable `unlinkIdentity: true`**: physically forces `visitId: null` on a specific trackable (such as scrubbed zero-hit search keywords) even when top-level `identity.mode` is `"visit"`, so free-text-derived signals can never be joined to a visit.
 - **Framework-agnostic (Static HTML + SPA)**:
   - `event` uses document-level delegation (`e.target.closest(selector)`) with capture phase for non-bubbling events (`submit`, `focus`, `blur`, `invalid`), automatically capturing React/Vue/Svelte/HTMX/JS-rendered elements.
   - `load` records once per surface arrival (and on SPA `collector.notifyRouteChange()`) while binding zero DOM listeners.
@@ -110,11 +112,11 @@ A production website only ships **4 zero-dependency browser ES modules** (plus y
 
 | File | Unminified | Gzipped | Role |
 |---|---:|---:|---|
-| `src/trackables.js` | 28.7 KB | 7.2 KB | Collector core, delegation, `codeLog`, `cbs` ring buffer, lifecycle flush |
-| `src/validator.js` | 19.0 KB | 4.4 KB | Fail-closed v2 config & event validation |
-| `src/sanitizers.js` | 10.5 KB | 3.7 KB | `allowlist`, `lengthBucket`, `nonEmpty`, `hashPrefix` (SHA-256), PII guard |
-| `src/transports.js` | 4.7 KB | 1.5 KB | `sendBeacon`, `fetch`, `console`, `memory` transports |
-| **Total** | **63.0 KB** | **16.9 KB** | **Zero external dependencies (before minification)** |
+| `src/trackables.js` | 30.4 KB | 7.4 KB | Collector core, delegation, `codeLog`, `unlinkIdentity`, `cbs` ring buffer, lifecycle flush |
+| `src/validator.js` | 19.8 KB | 4.5 KB | Fail-closed v2 config & event validation |
+| `src/sanitizers.js` | 13.4 KB | 4.2 KB | `allowlist`, `lengthBucket`, `nonEmpty`, `hashPrefix` (SHA-256), `scrubText`, PII guard |
+| `src/transports.js` | 4.6 KB | 1.5 KB | `sendBeacon`, `fetch`, `console`, `memory` transports |
+| **Total** | **68.1 KB** | **17.6 KB** | **Zero external dependencies (before minification)** |
 
 `bin/cli.js`, `src/linter.js`, `schemas/`, `test/`, `examples/`, `site/`, and `docs/` are dev/CI-only and are never shipped to browsers.
 
@@ -157,9 +159,10 @@ Published JSON Schemas (Draft 2020-12):
 
 ## Ingest Lab Manual (JSONL, SQLite & Edge Receivers)
 
-See [docs/lab-manual.md](docs/lab-manual.md) for end-to-end `POST` transport recipes (same-origin, cross-origin preflight-free `text/plain` beacon, and `fetch`), plus zero-dependency runnable reference receivers:
+See [docs/lab-manual.md](docs/lab-manual.md) for end-to-end `POST` transport recipes (same-origin, cross-origin preflight-free `text/plain` beacon, and `fetch`), anonymous `scrubText` + `unlinkIdentity` + k-anonymity recipes, and zero-dependency runnable reference receivers:
 - [examples/receivers/jsonl-server.js](examples/receivers/jsonl-server.js) — append-only daily UTC JSONL files
 - [examples/receivers/sqlite-server.js](examples/receivers/sqlite-server.js) — WAL-mode SQLite (`node:sqlite`) with transactional `INSERT OR IGNORE` deduplication and analytical SQL queries
+- [examples/receivers/common.js](examples/receivers/common.js) — shared fail-closed batch validator and `aggregateKAnonymous()` k-anonymity release gate (`minCount`, `requireUnlinked: true`)
 
 ## Development & Mutation Self-Tests
 

@@ -135,6 +135,26 @@
       "cbs": 16
     },
     {
+      "ctxId": "ctx-san-scrub",
+      "surface": "index.html",
+      "trigger": "event",
+      "selector": "input#san-scrub",
+      "jsEvent": "change",
+      "policy": "data",
+      "propFields": ["value"],
+      "sanitizers": {
+        "value": {
+          "type": "scrubText",
+          "maxTokens": 4,
+          "maxTokenLength": 24,
+          "dropDigits": true,
+          "lowercase": true
+        }
+      },
+      "unlinkIdentity": true,
+      "cbs": 16
+    },
+    {
       "ctxId": "ctx-cbs-tap",
       "surface": "index.html",
       "trigger": "event",

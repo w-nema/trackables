@@ -158,6 +158,10 @@
                 <label for="san-allowlist"><code>allowlist</code> (docs | pricing | changelog)</label>
                 <input id="san-allowlist" type="text" placeholder="other text → __other__" />
               </div>
+              <div class="field-group" style="grid-column: 1 / -1">
+                <label for="san-scrub"><code>scrubText</code> + <code>unlinkIdentity: true</code> (<code>#san-scrub</code> — forces <code>visitId: null</code>, drops PII/URLs/digits, caps to 4 words)</label>
+                <input id="san-scrub" type="text" placeholder="Try: 'How to pin Python 2026?' or 'alice@example.com'" />
+              </div>
             </div>
           </div>
 
@@ -287,7 +291,7 @@
             <h3>CI Dead-Selector Gate (<code>trackables check</code>)</h3>
             <p>This live site is linted before deployment with the standalone zero-dependency CLI:</p>
             <pre>$ npx trackables check --config site/trackables.config.json --site-root site
-PASS: 15 trackable(s) validated across 2 HTML surface(s).</pre>
+PASS: 16 trackable(s) validated across 2 HTML surface(s).</pre>
           </div>
         </section>
       </div>
