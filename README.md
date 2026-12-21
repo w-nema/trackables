@@ -20,7 +20,7 @@ Zero-dependency, privacy-first, policy-driven declarative DOM/UI capture and sel
   - `load` records once per surface arrival (and on SPA `collector.notifyRouteChange()`) while binding zero DOM listeners.
   - `visible` uses `IntersectionObserver` + `MutationObserver`.
   - `code` (`collector.codeLog(ctxId, data)`) captures declarative `try/catch` error state and cascaded session variables with field allowlisting, sanitizers, `cbs` bounds, and a built-in runtime PII-pattern drop guard (`email`, `jwt`, `ssn`, secret query params).
-- **Bounded ring-buffer accounting (`cbs`)**: Total occurrence counts remain exact and unbounded while per-trackable retained entries cap at `cbs` and track `truncatedCount`.
+- **Bounded ring-buffer accounting (`cbs`)**: Total occurrence counts remain exact and unbounded while per-trackable retained entries cap at `cbs` and track `truncatedCount` which informs the need to expand `cbs`.
 - **Zero-PII bot separation (`interacted`)**: Starts `false` and flips `true` on the first `pointerdown`, `keydown`, or `scroll`.
 - **Dead-selector linter CLI (`trackables check`)**: Catches broken `#id`/`.class` selectors, missing HTML surfaces, schema errors, and unsanitized free-text inputs in CI.
 
