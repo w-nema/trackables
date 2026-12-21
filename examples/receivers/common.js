@@ -148,3 +148,63 @@ export function parseAndValidateBatch(rawBody, options = {}) {
     events: validated
   };
 }
+
+/**
+ * Aggregate scrubbed text values across validated events with a k-anonymity release gate.
+ *
+ * By default, only unlinked events (`visitId === null`, e.g. emitted via `unlinkIdentity: true`)
+ * are eligible, and any term observed fewer than `minCount` times is suppressed so rare or
+ * uniquely identifying phrases never reach reports or published datasets.
+ *
+ * @param {Array<{ ctxId?: string, visitId?: string | null, payload?: Record<string, unknown> }>} events
+ * @param {{ ctxId: string, field: string, minCount?: number, requireUnlinked?: boolean }} options
+ */
+export function aggregateKAnonymous(events, options) {
+  const ctxId = options?.ctxId;
+  const field = options?.field;
+  const minCount = Number.isInteger(options?.minCount) && options.minCount >= 1 ? options.minCount : 5;
+  const requireUnlinked = options?.requireUnlinked !== false;
+
+  if (typeof ctxId !== "string" || typeof field !== "string") {
+    throw new Error("aggregateKAnonymous requires string options: ctxId and field.");
+  }
+
+  const counts = new Map();
+  let skippedLinked = 0;
+
+  for (const ev of Array.isArray(events) ? events : []) {
+    if (!ev || ev.ctxId !== ctxId) continue;
+    if (requireUnlinked && ev.visitId !== null) {
+      skippedLinked += 1;
+      continue;
+    }
+    const val = ev.payload && Object.hasOwn(ev.payload, field) ? ev.payload[field] : null;
+    if (typeof val !== "string" || val.trim().length === 0) continue;
+    counts.set(val, (counts.get(val) ?? 0) + 1);
+  }
+
+  const released = [];
+  let suppressedTerms = 0;
+  let suppressedEvents = 0;
+
+  for (const [value, count] of counts.entries()) {
+    if (count >= minCount) {
+      released.push({ value, count });
+    } else {
+      suppressedTerms += 1;
+      suppressedEvents += count;
+    }
+  }
+
+  released.sort((a, b) => b.count - a.count || a.value.localeCompare(b.value));
+
+  return {
+    ctxId,
+    field,
+    minCount,
+    released,
+    suppressedTerms,
+    suppressedEvents,
+    skippedLinked
+  };
+}

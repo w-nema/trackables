@@ -60,7 +60,7 @@
       "oneOf": [
         {
           "type": "string",
-          "enum": ["allowlist", "lengthBucket", "nonEmpty", "hashPrefix"]
+          "enum": ["allowlist", "lengthBucket", "nonEmpty", "hashPrefix", "scrubText"]
         },
         {
           "type": "object",
@@ -113,6 +113,34 @@
             },
             "salt": {
               "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type"],
+          "properties": {
+            "type": { "const": "scrubText" },
+            "maxTokens": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10,
+              "default": 4
+            },
+            "maxTokenLength": {
+              "type": "integer",
+              "minimum": 4,
+              "maximum": 64,
+              "default": 24
+            },
+            "dropDigits": {
+              "type": "boolean",
+              "default": true
+            },
+            "lowercase": {
+              "type": "boolean",
+              "default": true
             }
           }
         }
@@ -170,6 +198,11 @@
         "sanitizers": {
           "type": "object",
           "additionalProperties": { "$ref": "#/$defs/sanitizerSpec" }
+        },
+        "unlinkIdentity": {
+          "type": "boolean",
+          "default": false,
+          "description": "When true, physically forces visitId to null on emitted events for this trackable regardless of top-level identity.mode."
         }
       },
       "allOf": [

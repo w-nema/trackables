@@ -15,7 +15,13 @@ const SHA256_K = new Uint32Array([
 ]);
 
 const DEFAULT_LENGTH_BUCKETS = [0, 5, 20, 100];
-export const SANITIZER_TYPES = Object.freeze(["allowlist", "lengthBucket", "nonEmpty", "hashPrefix"]);
+export const SANITIZER_TYPES = Object.freeze([
+  "allowlist",
+  "lengthBucket",
+  "nonEmpty",
+  "hashPrefix",
+  "scrubText"
+]);
 
 function utf8Bytes(str) {
   if (typeof TextEncoder !== "undefined") {
@@ -229,6 +235,40 @@ export function validateSanitizerSpec(spec) {
     return { valid: true };
   }
 
+  if (type === "scrubText") {
+    const allowedKeys = new Set(["type", "maxTokens", "maxTokenLength", "dropDigits", "lowercase"]);
+    for (const k of keys) {
+      if (!allowedKeys.has(k)) {
+        return { valid: false, error: `Unknown property "${k}" on scrubText sanitizer.` };
+      }
+    }
+    if (
+      spec.maxTokens !== undefined &&
+      (!Number.isInteger(spec.maxTokens) || spec.maxTokens < 1 || spec.maxTokens > 10)
+    ) {
+      return {
+        valid: false,
+        error: 'scrubText sanitizer "maxTokens" must be an integer between 1 and 10.'
+      };
+    }
+    if (
+      spec.maxTokenLength !== undefined &&
+      (!Number.isInteger(spec.maxTokenLength) || spec.maxTokenLength < 4 || spec.maxTokenLength > 64)
+    ) {
+      return {
+        valid: false,
+        error: 'scrubText sanitizer "maxTokenLength" must be an integer between 4 and 64.'
+      };
+    }
+    if (spec.dropDigits !== undefined && typeof spec.dropDigits !== "boolean") {
+      return { valid: false, error: 'scrubText sanitizer "dropDigits" must be a boolean.' };
+    }
+    if (spec.lowercase !== undefined && typeof spec.lowercase !== "boolean") {
+      return { valid: false, error: 'scrubText sanitizer "lowercase" must be a boolean.' };
+    }
+    return { valid: true };
+  }
+
   return { valid: false, error: `Unsupported sanitizer type "${type}".` };
 }
 
@@ -284,8 +324,43 @@ export function sanitizeValue(rawValue, spec) {
     return sha256Hex(`${salt}${text}`).slice(0, length);
   }
 
+  if (type === "scrubText") {
+    if (rawValue === null || rawValue === undefined) {
+      return null;
+    }
+    const text = String(rawValue).trim();
+    if (text.length === 0) {
+      return null;
+    }
+    if (detectPiiPattern(text).matched || SCRUB_FORBIDDEN_PATTERN.test(text)) {
+      return null;
+    }
+
+    const maxTokens = Number.isInteger(normalized.maxTokens)
+      ? Math.max(1, Math.min(10, normalized.maxTokens))
+      : 4;
+    const maxTokenLength = Number.isInteger(normalized.maxTokenLength)
+      ? Math.max(4, Math.min(64, normalized.maxTokenLength))
+      : 24;
+    const dropDigits = normalized.dropDigits !== undefined ? Boolean(normalized.dropDigits) : true;
+    const lowercase = normalized.lowercase !== undefined ? Boolean(normalized.lowercase) : true;
+
+    const tokens = [];
+    for (const rawTok of text.replace(/[^A-Za-z0-9\s-]/g, " ").split(/\s+/)) {
+      const cleaned = rawTok.replace(/^-+|-+$/g, "");
+      if (cleaned.length < 2 || cleaned.length > maxTokenLength) continue;
+      if (dropDigits && /\d/.test(cleaned)) continue;
+      tokens.push(lowercase ? cleaned.toLowerCase() : cleaned);
+      if (tokens.length >= maxTokens) break;
+    }
+    return tokens.length > 0 ? tokens.join(" ") : null;
+  }
+
   throw new Error(`Unsupported sanitizer type: ${String(type)}`);
 }
+
+const SCRUB_FORBIDDEN_PATTERN =
+  /(?:https?:\/\/|www\.|mailto:|bearer\s+[A-Za-z0-9._-]{8,}|\b(?:sk|pk|ghp|gho|AIza)[A-Za-z0-9_-]{8,}\b|\b(?:\d{1,3}\.){3}\d{1,3}\b|\+?\d[\d\s().-]{8,}\d)/i;
 
 const PII_PATTERNS = [
   { name: "email", regex: /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i },

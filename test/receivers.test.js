@@ -5,6 +5,7 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { createJsonlReceiver } from "../examples/receivers/jsonl-server.js";
+import { aggregateKAnonymous } from "../examples/receivers/common.js";
 
 let hasNodeSqlite = false;
 try {
@@ -216,3 +217,36 @@ test(
     }
   }
 );
+
+test("aggregateKAnonymous suppresses terms below minCount and skips visit-linked events by default", () => {
+  const mk = (phrase, visitId = null) =>
+    makeEvent({
+      visitId,
+      ctxId: "ctx-search-zero-hit",
+      policy: "data",
+      payload: { phrase }
+    });
+
+  const events = [
+    mk("trackables config"),
+    mk("trackables config"),
+    mk("trackables config"),
+    mk("trackables config"),
+    mk("trackables config"),
+    mk("docker volume"),
+    mk("docker volume"),
+    mk("rare typo once"),
+    mk("linked secret phrase", "550e8400-e29b-41d4-a716-446655440001")
+  ];
+
+  const report = aggregateKAnonymous(events, {
+    ctxId: "ctx-search-zero-hit",
+    field: "phrase",
+    minCount: 5
+  });
+
+  assert.deepEqual(report.released, [{ value: "trackables config", count: 5 }]);
+  assert.equal(report.suppressedTerms, 2);
+  assert.equal(report.suppressedEvents, 3);
+  assert.equal(report.skippedLinked, 1);
+});

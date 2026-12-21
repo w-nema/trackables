@@ -203,7 +203,23 @@ function extractPayload(trackable, element, onSanitizerDrop) {
     if (propCount >= MAX_PAYLOAD_PROPERTIES) return;
     let processed = rawValue;
     if (sanitizers && Object.hasOwn(sanitizers, field)) {
-      processed = sanitizeValue(rawValue, sanitizers[field]);
+      const spec = sanitizers[field];
+      processed = sanitizeValue(rawValue, spec);
+      const specType = typeof spec === "string" ? spec : spec?.type;
+      if (
+        specType === "scrubText" &&
+        processed === null &&
+        typeof rawValue === "string" &&
+        rawValue.trim().length > 0 &&
+        typeof onSanitizerDrop === "function"
+      ) {
+        onSanitizerDrop({
+          ctxId: trackable.ctxId,
+          field,
+          tagName,
+          reason: "scrub-text-dropped"
+        });
+      }
     }
     const clamped = clampPayloadValue(processed);
     if (clamped !== undefined) {
@@ -262,7 +278,22 @@ function extractCodePayload(trackable, data, onSanitizerDrop) {
     let processed;
 
     if (sanitizers && Object.hasOwn(sanitizers, field)) {
-      processed = sanitizeValue(raw, sanitizers[field]);
+      const spec = sanitizers[field];
+      processed = sanitizeValue(raw, spec);
+      const specType = typeof spec === "string" ? spec : spec?.type;
+      if (
+        specType === "scrubText" &&
+        processed === null &&
+        typeof raw === "string" &&
+        raw.trim().length > 0 &&
+        typeof onSanitizerDrop === "function"
+      ) {
+        onSanitizerDrop({
+          ctxId: trackable.ctxId,
+          field,
+          reason: "scrub-text-dropped"
+        });
+      }
     } else {
       if (typeof raw === "string") {
         const pii = detectPiiPattern(raw);
@@ -481,7 +512,7 @@ export function createCollector(config, options = {}) {
     const record = {
       id: uuidFn(),
       ts,
-      visitId: resolveVisitId(),
+      visitId: trackable.unlinkIdentity === true ? null : resolveVisitId(),
       surface: resolvedSurface,
       ctxId: trackable.ctxId,
       policy: trackable.policy,

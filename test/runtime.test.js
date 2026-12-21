@@ -749,4 +749,79 @@ test("collector.codeLog() supports try/catch error state, cascaded paths, PII-pa
   collector.detach();
 });
 
+test("unlinkIdentity: true forces visitId: null per trackable and scrubText drops PII with onSanitizerDrop", () => {
+  const env = createMockEnv("/search.html");
+  const drops = [];
+  const transport = createMemoryTransport();
+
+  const collector = createCollector(
+    sampleConfig({
+      identity: { mode: "visit", storageKey: "trackables.visitId" },
+      trackables: [
+        {
+          ctxId: "ctx-page-view",
+          surface: "*",
+          trigger: "load",
+          selector: "document",
+          jsEvent: null,
+          policy: "count",
+          cbs: null
+        },
+        {
+          ctxId: "ctx-search-zero-hit",
+          surface: "search.html",
+          trigger: "code",
+          selector: null,
+          jsEvent: null,
+          policy: "data",
+          dataFields: ["phrase"],
+          sanitizers: {
+            phrase: { type: "scrubText", maxTokens: 4, dropDigits: true }
+          },
+          unlinkIdentity: true,
+          cbs: 16
+        }
+      ]
+    }),
+    {
+      document: env.doc,
+      window: env.win,
+      storage: env.storage,
+      transport,
+      onSanitizerDrop: (info) => drops.push(info)
+    }
+  );
+
+  assert.equal(collector.attach().ok, true);
+  const visitId = collector.getVisitId();
+  assert.equal(typeof visitId, "string");
+
+  // Regular trackable carries the visitId
+  const loadEvent = collector.getBuffer()[0];
+  assert.equal(loadEvent.ctxId, "ctx-page-view");
+  assert.equal(loadEvent.visitId, visitId);
+
+  // Unlinked trackable forces visitId: null while scrubbing semantic text
+  const okRes = collector.codeLog("ctx-search-zero-hit", {
+    phrase: "How to pin Python notebooks 2026?"
+  });
+  assert.equal(okRes.ok, true);
+  assert.equal(okRes.event.visitId, null);
+  assert.deepEqual(okRes.event.payload, { phrase: "how to pin python" });
+  assert.equal(validateEvent(okRes.event).valid, true);
+  assert.equal(drops.length, 0);
+
+  // PII input returns null and fires onSanitizerDrop
+  const piiRes = collector.codeLog("ctx-search-zero-hit", {
+    phrase: "contact alice@example.com"
+  });
+  assert.equal(piiRes.ok, true);
+  assert.equal(piiRes.event.visitId, null);
+  assert.deepEqual(piiRes.event.payload, { phrase: null });
+  assert.equal(drops.length, 1);
+  assert.equal(drops[0].reason, "scrub-text-dropped");
+
+  collector.detach();
+});
+
 

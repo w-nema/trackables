@@ -408,3 +408,75 @@ test("validateConfig enforces trigger: 'code' rules and opt-in requireCodeSaniti
   assert.ok(badRes.errors.some((e) => e.code === "FORBIDDEN_JS_EVENT"));
   assert.ok(badRes.errors.some((e) => e.code === "FORBIDDEN_PROP_FIELDS_ON_CODE"));
 });
+
+test("scrubText sanitizer and per-trackable unlinkIdentity validate and fail closed", () => {
+  // Valid scrubText shorthand & structured options
+  assert.equal(validateSanitizerSpec("scrubText").valid, true);
+  assert.equal(
+    validateSanitizerSpec({ type: "scrubText", maxTokens: 4, maxTokenLength: 24, dropDigits: true, lowercase: true }).valid,
+    true
+  );
+  assert.equal(validateSanitizerSpec({ type: "scrubText", maxTokens: 0 }).valid, false);
+  assert.equal(validateSanitizerSpec({ type: "scrubText", maxTokenLength: 2 }).valid, false);
+  assert.equal(validateSanitizerSpec({ type: "scrubText", dropDigits: "yes" }).valid, false);
+  assert.equal(validateSanitizerSpec({ type: "scrubText", bogus: true }).valid, false);
+
+  // Semantic scrubbing keeps short words, drops digits/punctuation/caps, caps tokens
+  assert.equal(
+    sanitizeValue("How to pin Python notebooks?! 12345 extra words here", "scrubText"),
+    "how to pin python"
+  );
+  assert.equal(
+    sanitizeValue("trackables-config v2", { type: "scrubText", dropDigits: true }),
+    "trackables-config"
+  );
+  assert.equal(
+    sanitizeValue("trackables-config v2", { type: "scrubText", dropDigits: false }),
+    "trackables-config v2"
+  );
+
+  // Fail-closed on PII, URLs, tokens, phones, IPs, empty
+  assert.equal(sanitizeValue("alice@example.com search", "scrubText"), null);
+  assert.equal(sanitizeValue("https://internal.corp/secret", "scrubText"), null);
+  assert.equal(sanitizeValue("sk_live_abcdefgh1234", "scrubText"), null);
+  assert.equal(sanitizeValue("call 555-123-4567 now", "scrubText"), null);
+  assert.equal(sanitizeValue("192.168.1.42", "scrubText"), null);
+  assert.equal(sanitizeValue("   ", "scrubText"), null);
+
+  // Per-trackable unlinkIdentity validation
+  const okCfg = makeBaseConfig({
+    trackables: [
+      {
+        ctxId: "ctx-search-zero-hit",
+        surface: "search.html",
+        trigger: "code",
+        selector: null,
+        jsEvent: null,
+        policy: "data",
+        dataFields: ["phrase"],
+        sanitizers: { phrase: { type: "scrubText", maxTokens: 3 } },
+        unlinkIdentity: true,
+        cbs: 16
+      }
+    ]
+  });
+  assert.equal(validateConfig(okCfg, { requireCodeSanitizers: true }).valid, true);
+
+  const badCfg = makeBaseConfig({
+    trackables: [
+      {
+        ctxId: "ctx-bad-unlink",
+        surface: "*",
+        trigger: "load",
+        selector: "document",
+        jsEvent: null,
+        policy: "count",
+        unlinkIdentity: "yes",
+        cbs: null
+      }
+    ]
+  });
+  const badRes = validateConfig(badCfg);
+  assert.equal(badRes.valid, false);
+  assert.ok(badRes.errors.some((e) => e.code === "INVALID_UNLINK_IDENTITY"));
+});

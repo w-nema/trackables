@@ -32,7 +32,8 @@ const TRACKABLE_KEYS = new Set([
   "cbs",
   "propFields",
   "dataFields",
-  "sanitizers"
+  "sanitizers",
+  "unlinkIdentity"
 ]);
 
 const EVENT_KEYS = new Set([
@@ -193,6 +194,15 @@ export function validateConfig(config, options = {}) {
     // surface
     if (!isNonEmptyString(item.surface)) {
       addError(`${prefix}.surface`, "INVALID_SURFACE", 'surface must be "*" or a non-empty surface identifier.');
+    }
+
+    // optional per-trackable identity unlinking
+    if (item.unlinkIdentity !== undefined && typeof item.unlinkIdentity !== "boolean") {
+      addError(
+        `${prefix}.unlinkIdentity`,
+        "INVALID_UNLINK_IDENTITY",
+        "unlinkIdentity must be a boolean when provided."
+      );
     }
 
     // trigger / selector / jsEvent matrix

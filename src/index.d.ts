@@ -7,10 +7,18 @@ export type SanitizerSpec =
   | "lengthBucket"
   | "nonEmpty"
   | "hashPrefix"
+  | "scrubText"
   | { type: "allowlist"; values: string[]; fallback?: string | null }
   | { type: "lengthBucket"; buckets?: number[] }
   | { type: "nonEmpty" }
-  | { type: "hashPrefix"; length?: number; salt?: string };
+  | { type: "hashPrefix"; length?: number; salt?: string }
+  | {
+      type: "scrubText";
+      maxTokens?: number;
+      maxTokenLength?: number;
+      dropDigits?: boolean;
+      lowercase?: boolean;
+    };
 
 export interface TrackableDefinition {
   ctxId: string;
@@ -23,6 +31,7 @@ export interface TrackableDefinition {
   propFields?: string[];
   dataFields?: string[];
   sanitizers?: Record<string, SanitizerSpec>;
+  unlinkIdentity?: boolean;
 }
 
 export interface TrackablesIdentityConfig {
