@@ -542,6 +542,58 @@ input:focus, select:focus {
   display: none !important;
 }
 
+/* Visual cue highlighting every interactive control in the Playground */
+body.show-interactive .station button,
+body.show-interactive .station input,
+body.show-interactive .station a.dyn-item,
+body.show-interactive .status-strip button:not(#btn-toggle-cues),
+body.show-interactive .status-strip select,
+body.show-interactive .inspector button:not(.tab-btn) {
+  border-color: #f87171;
+  box-shadow: 0 0 0 1px rgba(248, 113, 113, 0.28);
+}
+
+body.show-interactive .station button:hover,
+body.show-interactive .station input:hover,
+body.show-interactive .station a.dyn-item:hover,
+body.show-interactive .status-strip button:not(#btn-toggle-cues):hover,
+body.show-interactive .status-strip select:hover,
+body.show-interactive .inspector button:not(.tab-btn):hover {
+  border-color: #fca5a5;
+  box-shadow: 0 0 0 2px rgba(248, 113, 113, 0.42);
+}
+
+body.show-interactive nav .nav-links a {
+  padding: 0.18rem 0.5rem;
+  border-radius: 6px;
+  border: 1px dashed rgba(248, 113, 113, 0.75);
+}
+
+body.show-interactive nav .nav-links a:hover {
+  border-color: #fca5a5;
+  background: rgba(248, 113, 113, 0.1);
+  text-decoration: none;
+}
+
+.cue-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-family: var(--mono);
+}
+
+.cue-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #f87171;
+  display: inline-block;
+}
+
+.cue-toggle[aria-pressed="false"] .cue-dot {
+  background: var(--muted);
+}
+
 footer {
   max-width: 1360px;
   margin: 0 auto;

@@ -11,7 +11,7 @@
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <link rel="stylesheet" href="./styles.css" />
   </head>
-  <body>
+  <body class="show-interactive">
     <header class="topbar">
       <div class="topbar-inner">
         <div class="brand">
@@ -44,6 +44,9 @@
           </select>
           <button id="btn-flush-now" class="small primary" type="button">Flush Now</button>
           <button id="btn-test-no-endpoint" class="small" type="button">Test no-endpoint</button>
+          <button id="btn-toggle-cues" class="small cue-toggle" type="button" aria-pressed="true" title="Highlight every interactive element on this page with a red border">
+            <span class="cue-dot" aria-hidden="true"></span>Interactive cues: ON
+          </button>
         </div>
       </div>
     </div>

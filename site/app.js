@@ -22,6 +22,7 @@ const pillBuffer = document.getElementById("pill-buffer");
 const identitySelect = document.getElementById("identity-mode-select");
 const btnFlushNow = document.getElementById("btn-flush-now");
 const btnTestNoEndpoint = document.getElementById("btn-test-no-endpoint");
+const btnToggleCues = document.getElementById("btn-toggle-cues");
 const btnClearStorage = document.getElementById("btn-clear-storage");
 const noEndpointNotice = document.getElementById("no-endpoint-notice");
 
@@ -265,6 +266,15 @@ btnClearStorage.addEventListener("click", () => {
   noEndpointNotice.textContent = `Cleared "${MIRROR_STORAGE_KEY}" from localStorage.`;
   renderAll();
 });
+
+if (btnToggleCues) {
+  btnToggleCues.addEventListener("click", () => {
+    const next = !document.body.classList.contains("show-interactive");
+    document.body.classList.toggle("show-interactive", next);
+    btnToggleCues.setAttribute("aria-pressed", String(next));
+    btnToggleCues.innerHTML = `<span class="cue-dot" aria-hidden="true"></span>Interactive cues: ${next ? "ON" : "OFF"}`;
+  });
+}
 
 // Keep inspector synced if another tab (e.g., concepts.html) writes to localStorage
 window.addEventListener("storage", (e) => {
