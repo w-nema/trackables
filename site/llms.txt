@@ -1,0 +1,15 @@
+# trackables — Zero-Dependency, Privacy-First Declarative DOM Capture
+
+> Policy-driven declarative UI telemetry runtime, JSON Schema v2 contracts, and static CSS selector linter for web applications. Zero runtime dependencies, no cookies, no third-party trackers, and strict privacy bounds enforced at capture time.
+
+## Live showcase & documentation
+- [Interactive Playground](https://trackables.osislive.com/): Live v2 showcase demonstrating declarative capture (`load`, `event`, `visible`, `code`), bounded circular buffers (`cbs`), built-in sanitizers (`scrubText`, `bucket`, `lowercase`, `trim`, `clampLen`), per-trackable `unlinkIdentity`, and real-time event inspection.
+- [Concepts & Schema Reference](https://trackables.osislive.com/concepts.html): Core policy model (`count`, `aggregate`, `sample`), surface resolution (`*` and literal paths), identity modes (`visit`, `none`, `custom`), transport behavior, and strict Draft 2020-12 JSON Schema contracts.
+
+## Published JSON Schemas & config
+- [Config Schema (v2)](https://trackables.osislive.com/vendor/trackables/schemas/trackables-config-v2.schema.json): Strict JSON Schema Draft 2020-12 contract for `trackables.config.json`.
+- [Event Envelope Schema (v2)](https://trackables.osislive.com/vendor/trackables/schemas/trackables-event-v2.schema.json): Strict JSON Schema Draft 2020-12 contract for captured event envelopes (`maxProperties: 8`, `maxLength: 512`).
+- [Live Playground Config](https://trackables.osislive.com/trackables.config.json): The declarative config governing the live showcase itself, verified in CI by `trackables check`.
+
+## Source & repository
+- [GitHub Repository](https://github.com/w-nema/trackables): MIT-licensed source code, CLI (`trackables check`), Lab Manual (`docs/lab-manual.md`), and reference JSONL/SQLite/k-anonymity receiver examples.
