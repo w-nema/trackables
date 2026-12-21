@@ -1,7 +1,7 @@
 {
   "name": "trackables",
   "version": "2.0.0",
-  "description": "Zero-dependency, privacy-first, policy-driven declarative DOM/UI capture and selector linter",
+  "description": "Zero-dependency, privacy-first, policy-driven declarative DOM/UI capture runtime and CI selector linter",
   "type": "module",
   "main": "./src/index.js",
   "types": "./src/index.d.ts",
@@ -38,18 +38,23 @@
     "analytics",
     "telemetry",
     "privacy",
+    "privacy-first",
+    "first-party-analytics",
     "dom",
     "declarative",
     "css-selector",
     "linter",
-    "zero-dependency"
+    "json-schema",
+    "pii-scrubbing",
+    "zero-dependency",
+    "javascript"
   ],
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/w-nema/trackables.git"
   },
-  "homepage": "https://github.com/w-nema/trackables#readme",
+  "homepage": "https://trackables.osislive.com",
   "bugs": {
     "url": "https://github.com/w-nema/trackables/issues"
   },
