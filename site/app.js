@@ -27,11 +27,16 @@ const btnClearStorage = document.getElementById("btn-clear-storage");
 const noEndpointNotice = document.getElementById("no-endpoint-notice");
 
 const panelEvents = document.getElementById("panel-events");
+const panelStorage = document.getElementById("panel-storage");
 const panelStats = document.getElementById("panel-stats");
 const panelWire = document.getElementById("panel-wire");
 const panelConfig = document.getElementById("panel-config");
 const wirePreview = document.getElementById("wire-preview");
 const configJsonView = document.getElementById("config-json-view");
+const storageJsonView = document.getElementById("storage-json-view");
+const storageMeta = document.getElementById("storage-meta");
+const pillStorageSync = document.getElementById("pill-storage-sync");
+const btnRefreshStorage = document.getElementById("btn-refresh-storage");
 const tabEventsCount = document.getElementById("tab-events-count");
 
 const cbsTapBtn = document.getElementById("cbs-tap-btn");
@@ -173,10 +178,43 @@ function renderStatsPanel() {
   `;
 }
 
+function renderStoragePanel() {
+  let raw = null;
+  try {
+    raw = window.localStorage.getItem(MIRROR_STORAGE_KEY);
+  } catch {
+    raw = null;
+  }
+  const bytes = raw ? new TextEncoder().encode(raw).length : 0;
+  const nowStr = new Date().toISOString().slice(11, 23) + "Z";
+  const count = observedLog.length;
+
+  if (pillStorageSync) {
+    const kb = (bytes / 1024).toFixed(1);
+    pillStorageSync.textContent = `localStorage · ${count} (${kb} KB) · synced ${nowStr.slice(0, 8)}`;
+    pillStorageSync.className = `pill ${count > 0 ? "ok" : ""}`;
+  }
+  if (storageMeta) {
+    storageMeta.textContent = `${MIRROR_STORAGE_KEY} · ${count} entries · ${bytes} B · ${nowStr}`;
+  }
+  if (storageJsonView) {
+    if (!raw) {
+      storageJsonView.textContent = "(empty — key not set in window.localStorage)";
+    } else {
+      try {
+        storageJsonView.textContent = JSON.stringify(JSON.parse(raw), null, 2);
+      } catch {
+        storageJsonView.textContent = raw;
+      }
+    }
+  }
+}
+
 function renderAll() {
   renderStatus();
   renderRingVisualizer();
   renderEventsPanel();
+  renderStoragePanel();
   renderStatsPanel();
 }
 
@@ -276,13 +314,20 @@ if (btnToggleCues) {
   });
 }
 
-// Keep inspector synced if another tab (e.g., concepts.html) writes to localStorage
+// Keep inspector synced if another tab (e.g., concepts.html) writes or clears localStorage
 window.addEventListener("storage", (e) => {
-  if (e.key === MIRROR_STORAGE_KEY) {
+  if (e.key === null || e.key === MIRROR_STORAGE_KEY) {
     observedLog = readMirroredEvents();
     renderAll();
   }
 });
+
+if (btnRefreshStorage) {
+  btnRefreshStorage.addEventListener("click", () => {
+    observedLog = readMirroredEvents();
+    renderAll();
+  });
+}
 
 // Inspector tabs
 for (const btn of document.querySelectorAll(".tab-btn")) {
@@ -292,6 +337,7 @@ for (const btn of document.querySelectorAll(".tab-btn")) {
       b.classList.toggle("active", b === btn);
     }
     panelEvents.classList.toggle("hidden", activeTab !== "events");
+    panelStorage.classList.toggle("hidden", activeTab !== "storage");
     panelStats.classList.toggle("hidden", activeTab !== "stats");
     panelWire.classList.toggle("hidden", activeTab !== "wire");
     panelConfig.classList.toggle("hidden", activeTab !== "config");
@@ -377,6 +423,7 @@ for (const btn of document.querySelectorAll(".spa-route-btn")) {
     sessionNavTrail.push(resolveSurface("*", { pathname: currentPathname }));
     if (sessionNavTrail.length > 8) sessionNavTrail.shift();
     collector.notifyRouteChange({ pathname: currentPathname });
+    dropProbeCollector.notifyRouteChange({ pathname: currentPathname });
     renderAll();
   });
 }
@@ -437,6 +484,7 @@ const dropProbeCollector = createCollector(
   },
   {
     transport: createMemoryTransport(),
+    location: { pathname: currentPathname },
     onSanitizerDrop: (info) => {
       dropNotice.classList.remove("hidden", "ok");
       dropNotice.classList.add("warn");

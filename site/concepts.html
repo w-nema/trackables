@@ -165,6 +165,7 @@ if (!status.ok) {
         validateEvent
       } from "./vendor/trackables/index.js";
       import {
+        MIRROR_STORAGE_KEY,
         appendMirroredEvent,
         clearMirroredEvents,
         readMirroredEvents
@@ -190,6 +191,13 @@ if (!status.ok) {
 
       clearBtn.addEventListener("click", () => {
         renderMirrored(clearMirroredEvents());
+      });
+
+      // Keep cross-tab mirror synced when index.html (or another tab) updates or clears localStorage
+      window.addEventListener("storage", (e) => {
+        if (e.key === null || e.key === MIRROR_STORAGE_KEY) {
+          renderMirrored(readMirroredEvents());
+        }
       });
 
       const collector = createCollector(config, {
